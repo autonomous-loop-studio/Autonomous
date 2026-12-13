@@ -133,7 +133,7 @@ against a real folder. The attempt before this one repeated `list_dir`, `grep_co
 said so in the transcript; asked to try again it ran clean. Then two models take the same drill first-pass,
 side by side:
 
-<p><img src="https://raw.githubusercontent.com/autonomous-loop-studio/Autonomous/media/media-source/head2head.gif" width="880" alt="Qwen3.5-4B and Nemotron-3-Ultra-550B running the Browser drill side by side; both finish clean, with Qwen's completion card appearing first."></p>
+<p><img src="docs/screenshots/head2head.gif" width="880" alt="Qwen3.5-4B and Nemotron-3-Ultra-550B running the Browser drill side by side; both finish clean, with Qwen's completion card appearing first."></p>
 
 *Qwen3.5-4B and Nemotron-3-Ultra-550B — both clean, Qwen's completion card first.*
 
@@ -274,7 +274,7 @@ Jump straight to a section — every heading on this page is linkable; these are
 > either accept that limit or expect you to install and hand-edit Apache/FPM
 > yourself. *
 
-<p><img src="https://raw.githubusercontent.com/autonomous-loop-studio/Autonomous/media/media-source/install.gif" width="880" alt="The Windows one-click install, recorded: clone from GitHub, start.bat checks PHP and writes the access token, then Apache starts and the app opens."></p>
+<p><img src="docs/screenshots/install.gif" width="880" alt="The Windows one-click install, recorded: clone from GitHub, start.bat checks PHP and writes the access token, then Apache starts and the app opens."></p>
 
 *The one-click install, recorded: clone the folder, run `start.bat`, and it checks PHP, writes your access token and starts Apache — no database, no hand-edited config.*
 
@@ -1314,8 +1314,8 @@ Free, quantised models that used to burn **6–8 calls** guessing now get it rig
 Every agent meets every provider through the same door 🚪: the **harness** decides *how* to call it and *which tool dialect* to teach it — automatically, on every request. When you'd rather choose yourself, two dropdowns in 🧠 Brain Lab pin either one per agent. And 🏋️ **Training mode** is where the fleet proves it can use the tools at all: one paced drill, every active agent, all at once. This section is the full manual for all three — the auto-fit, the manual pins, and the drill. 📖
 
 <p>
-<img src="https://raw.githubusercontent.com/autonomous-loop-studio/Autonomous/media/media-source/notepad.gif" width="49%" alt="The Frontier drill: Notepad opened on the desktop, Hello! typed in, then the text zoomed up large.">
-<img src="https://raw.githubusercontent.com/autonomous-loop-studio/Autonomous/media/media-source/captcha.gif" width="49%" alt="The Browser drill: training typed into the name field on the shipped local page, then Hello, training after Say hello.">
+<img src="docs/screenshots/notepad.gif" width="49%" alt="The Frontier drill: Notepad opened on the desktop, Hello! typed in, then the text zoomed up large.">
+<img src="docs/screenshots/captcha.gif" width="49%" alt="The Browser drill: training typed into the name field on the shipped local page, then Hello, training after Say hello.">
 </p>
 
 *Left: the six-step Frontier drill on the real desktop. Right: the nine-step Browser drill on the shipped local page.*
