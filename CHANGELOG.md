@@ -17,7 +17,7 @@ reads and compares alongside that cache-buster â€” see the first entry belo
 ---
 ## 📺 v515 — The show-or-read rule reaches every prompt mode
 
-*The display tools were advertised correctly and never chosen. The `tools` array the app sent carried `show_url` in every request (`storage/sent.json`, 53 schemas, `tool_choice: auto`), but the rule that tells a model WHEN to pick it lived only in the classic full template. The compact prompt — the app's default — and native-API mode (schemas plus a short note) both dropped it, so a model holding `show_url` and `fetch_url` read the note's "use fetch_url when you need the page" and picked `fetch_url`, which is what the learn log shows: 27 `fetch_url` calls and no `show_*` call at all.*
+*The display tools were advertised correctly and never chosen. The `tools` array the app sent carried `show_url` in every request (`storage/sent.json`, 53 schemas, `tool_choice: auto`), but the rule that tells a model WHEN to pick it lived only in the classic full template. The compact prompt — the app's default — and native-API mode (schemas plus a short note) both dropped it, so a model holding `show_url` and `fetch_url` read the note's "use fetch_url when you need the page" and picked `fetch_url`, which is what the learn log showed at diagnosis: 27 `fetch_url` calls and no `show_*` call at all.*
 
 *`showOrReadBlock()` now runs in all three prompt modes, so `WHICH TOOL — show or read?` plus the one-line mapping (`a web page -> show_url`, `a file -> show_file`, a command -> `show_command`, a search -> `show_find`) reaches the model whatever shape it is taught. The block is empty when no display tool is ticked, so an agent without them pays nothing.*
 

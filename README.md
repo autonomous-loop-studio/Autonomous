@@ -18,7 +18,7 @@ to a clean score: fixed drills from six steps to seventeen, or one you write you
 One folder of PHP and static files — drop it on the host you already pay for, double-click, and a
 team of agents is running.
 
-![Autonomous Loop Studio — a self-hosted AI agent console in plain PHP](https://raw.githubusercontent.com/autonomous-loop-studio/Autonomous/media/media-source/banner-auton-1.gif)
+![Autonomous Loop Studio — a self-hosted AI agent console in plain PHP](docs/screenshots/banner-auton-1-poster.jpg)
 
 <p align="center">
 Your own fleet for $0, <strong>universally compatible</strong> with any local endpoint, provider, model or API, even when
@@ -1945,7 +1945,7 @@ Failures come back as `{"error": "..."}` with HTTP 400 and a message meant for t
 
 ### 📺 v515 — The show-or-read rule reaches every prompt mode
 
-*The display tools were sent to the model all along: `storage/sent.json` shows `show_url` inside a 53-schema `tools` array with `tool_choice: auto`. What was missing is the rule that says when to pick one. `showOrReadBlock()` — `WHICH TOOL — show or read?` with the one-line mapping per display tool — only ran in the classic full template, so the compact prompt (the default) and native-API mode both lost it. A model holding `show_url` and `fetch_url` read "use fetch_url when you need the page" and picked `fetch_url`: 27 calls, zero `show_*` calls.*
+*The display tools were sent to the model all along: `storage/sent.json` shows `show_url` inside a 53-schema `tools` array with `tool_choice: auto`. What was missing is the rule that says when to pick one. `showOrReadBlock()` — `WHICH TOOL — show or read?` with the one-line mapping per display tool — only ran in the classic full template, so the compact prompt (the default) and native-API mode both lost it. A model holding `show_url` and `fetch_url` read "use fetch_url when you need the page" and picked `fetch_url` — 27 calls and zero `show_*` calls at diagnosis.*
 
 *The block now runs in all three prompt modes, and stays empty when no display tool is ticked. Tests pin it in the compact and native-API prompts. Version bumped to 515; `VERSION`, `APP_VERSION`, both `index.html` files and every `?v=` in the app, IDE, tests and docs agree.*
 
