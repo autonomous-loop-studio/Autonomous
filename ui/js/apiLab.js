@@ -23,18 +23,18 @@
 // SECRETS: key-shaped headers are masked on screen and never written to the log
 // pane. The mask is display-only -- copy and send still use the real value.
 
-import { api } from './api.js?v=512';
-import { store } from './store.js?v=512';
-import { persistence } from './persistence.js?v=512';
-import { esc, copyToClipboard } from './utils.js?v=512';
+import { api } from './api.js?v=515';
+import { store } from './store.js?v=515';
+import { persistence } from './persistence.js?v=515';
+import { esc, copyToClipboard } from './utils.js?v=515';
 import {
   LANGUAGES, reqFromCode, guessLanguage, generate,
   prettyJson, maskSecret, isSecretHeader,
-} from './apiLabConvert.js?v=512';
+} from './apiLabConvert.js?v=515';
 // normalizePastedText belongs to the curl parser (it is what turns a pasted
 // snippet into something a tokenizer can read) rather than to the Lab, so it
 // is imported from its owner instead of being re-exported through the Lab.
-import { normalizePastedText } from './curlParser.js?v=512';
+import { normalizePastedText } from './curlParser.js?v=515';
 
 const STORAGE_KEY = 'als.apiLab.v1';
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];

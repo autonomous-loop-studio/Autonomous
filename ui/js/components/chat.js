@@ -7,8 +7,8 @@
 // CHAT.JS — Chat panel controller
 // ============================================
 
-import { store } from '../store.js?v=512';
-import { K as STORAGE_K } from '../storage.js?v=512';
+import { store } from '../store.js?v=515';
+import { K as STORAGE_K } from '../storage.js?v=515';
 
 const CURRENT_SESSION_KEY = STORAGE_K.CURRENT_SESSION;
 
@@ -17,29 +17,31 @@ const CURRENT_SESSION_KEY = STORAGE_K.CURRENT_SESSION;
  * purpose: steering is a human override, not a licence to run unbounded.
  */
 const MAX_STEER_STEPS = 8;
-import { api, errText } from '../api.js?v=512';
-import { persistence } from '../persistence.js?v=512';
-import { DEFAULT_HISTORY_TURNS, agentCode, asText, historyCharBudget, compactMessages, contextInputBudget, compactText, isNearBottom, scrollFollowWanted, reasoningOpenByDefault, isPlaceholderReply, finishedWithoutAnswer, claimsCompletedToolWork, fileToolWarning, FILE_TOOL_WARNING_PREFIX, withoutFileToolWarnings, isFileToolWarning, looksLikeToolReply, narratesToolUse, shouldFallBackFromNative, isContextOverflow, contextLimitFromError, estimateTokens } from '../utils.js?v=512';
-import { settingFor, alwaysAppendFor, sandboxRootFor, contextLimitForAgent, endpointForAgent } from '../agentConfig.js?v=512';
-import { toolProtocolFor, detectFamily, harnessOverride, rememberDialect, rememberContextLimit, learnedDialect, dialectDrillGateEnabled } from '../toolProtocol.js?v=512';
-import { toolInstructions, parseToolCalls, stripToolCall, runTool, deniedToolNames, MAX_TOOL_STEPS, bindAgentComms, defaultTools, ALWAYS_ON_TOOLS, BROWSER_TOOLS, IDE_TOOLS, TOOL_REGISTRY, sandboxBindingReport, bindSandboxNow, isDisplayTool, displayCaption, MAX_DISPLAY_CHARS, resolveToolName, aliasToolArgs } from '../tools.js?v=512';
-import { nativeToolDefs, nativeToolChoice, nativeToolArgs, NATIVE_FAMILIES } from '../nativeTools.js?v=512';
-import { buildToolInstructions, getEnvFacts, nextDialect, browserEnabled } from '../toolManifest.js?v=512';
-import { poolEnabled, pickKey, noteResult } from '../apiPool.js?v=512';
-import { usageFor } from '../rateGovernor.js?v=512';
-import { trace } from '../trace.js?v=512';
-import { offerRebind } from './rebindOffer.js?v=512';
-import { latency } from '../latency.js?v=512';
-import { buildContent, mergeContent, stripImages, acceptAttr } from '../attachments.js?v=512';
-import { blockFor as memoryBlockFor, MEMORY_TOOLS } from '../memory.js?v=512';
-import { trainingBlockFor, isTrainingActive, trainingResumeFor, shouldResumeDrill, drillVerdict, drillVerdictText, drillStripTitle, trainingFileNow, trainingFileCheckFor, trainingPassOf, trainingDifficulty, drillPassFile, drillWriteRefusal, drillStepRefusal, trainingToolScope, trainingNow, callSignature, drillRepeatNotice, drillFailureNotice, drillSameErrorNotice, sameErrorHintEnabled, realSuccessOnlyEnabled, normaliseErrorText, todoPlanIsCurrent, scrubDrillFile, hyperBruteEnabled, bruteNew, bruteNextShape, bruteFail, bruteWin, brutePinFor, BRUTE_SHAPES } from '../training.js?v=512';
-import { SlashCommands } from '../slashCommands.js?v=512';
-import { parseRoute, routingHelp } from '../routing.js?v=512';
-import { substituteCurlTemplate, parseCurl, bearerFromHeaders, bodyHasSystemMessage, findLeftoverVars, parseJsonLenient, hasTemplateVars } from '../curlParser.js?v=512';
-import { parseSnippet, snippetKind } from '../snippetParser.js?v=512';
-import { MessageRenderer, renderToolCalls } from './message.js?v=512';
-import { createAvatar } from './avatar.js?v=512';
-import * as comms from '../commsLog.js?v=512';
+import { api, errText } from '../api.js?v=515';
+import { persistence } from '../persistence.js?v=515';
+import { DEFAULT_HISTORY_TURNS, agentCode, asText, historyCharBudget, compactMessages, contextInputBudget, compactText, isNearBottom, scrollFollowWanted, reasoningOpenByDefault, isPlaceholderReply, finishedWithoutAnswer, claimsCompletedToolWork, fileToolWarning, FILE_TOOL_WARNING_PREFIX, withoutFileToolWarnings, isFileToolWarning, looksLikeToolReply, narratesToolUse, shouldFallBackFromNative, isContextOverflow, contextLimitFromError, estimateTokens } from '../utils.js?v=515';
+import { settingFor, alwaysAppendFor, sandboxRootFor, contextLimitForAgent, endpointForAgent } from '../agentConfig.js?v=515';
+import { toolProtocolFor, detectFamily, harnessOverride, rememberDialect, rememberContextLimit, learnedDialect, dialectDrillGateEnabled, recordDialectFail } from '../toolProtocol.js?v=515';
+import { learnEvent } from '../learn.js?v=515';
+import { schemaHashFor, nativeStateFor, recordNativeOutcome, recordDialectOutcome, recordForcedChoice, recordToolOutcome, recordModelCall, exemplarsFor } from '../modelProfile.js?v=515';
+import { toolInstructions, parseToolCalls, stripToolCall, runTool, deniedToolNames, MAX_TOOL_STEPS, bindAgentComms, toolsForAgent, ALWAYS_ON_TOOLS, BROWSER_TOOLS, IDE_TOOLS, TOOL_REGISTRY, sandboxBindingReport, bindSandboxNow, isDisplayTool, displayCaption, MAX_DISPLAY_CHARS, resolveToolName, aliasToolArgs } from '../tools.js?v=515';
+import { nativeToolDefs, nativeToolChoice, nativeToolArgs, NATIVE_FAMILIES } from '../nativeTools.js?v=515';
+import { buildToolInstructions, getEnvFacts, nextDialect, browserEnabled } from '../toolManifest.js?v=515';
+import { poolEnabled, pickKey, noteResult } from '../apiPool.js?v=515';
+import { usageFor } from '../rateGovernor.js?v=515';
+import { trace } from '../trace.js?v=515';
+import { offerRebind } from './rebindOffer.js?v=515';
+import { latency } from '../latency.js?v=515';
+import { buildContent, mergeContent, stripImages, acceptAttr } from '../attachments.js?v=515';
+import { blockFor as memoryBlockFor } from '../memory.js?v=515';
+import { trainingBlockFor, isTrainingActive, trainingResumeFor, shouldResumeDrill, drillVerdict, drillVerdictText, drillStripTitle, trainingFileNow, trainingFileCheckFor, trainingPassOf, trainingDifficulty, drillPassFile, drillWriteRefusal, drillStepRefusal, trainingToolScope, trainingNow, trainingForcedChoiceEnabled, callSignature, drillRepeatNotice, drillFailureNotice, drillSameErrorNotice, sameErrorHintEnabled, realSuccessOnlyEnabled, normaliseErrorText, todoPlanIsCurrent, scrubDrillFile, hyperBruteEnabled, bruteNew, bruteNextShape, bruteFail, bruteWin, brutePinFor, BRUTE_SHAPES } from '../training.js?v=515';
+import { SlashCommands } from '../slashCommands.js?v=515';
+import { parseRoute, routingHelp } from '../routing.js?v=515';
+import { substituteCurlTemplate, parseCurl, bearerFromHeaders, bodyHasSystemMessage, findLeftoverVars, parseJsonLenient, hasTemplateVars } from '../curlParser.js?v=515';
+import { parseSnippet, snippetKind } from '../snippetParser.js?v=515';
+import { MessageRenderer, renderToolCalls } from './message.js?v=515';
+import { createAvatar } from './avatar.js?v=515';
+import * as comms from '../commsLog.js?v=515';
 
 /**
  * How long an agent may keep working on a single task.
@@ -222,7 +224,7 @@ async function relayWithRetry(spec, opts = {}) {
       throw e;
     }
     try {
-      return await api.relayStream(spec, opts);
+      return await api.relayStream(spec, { ...opts, retry: attempt > 1 });
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
       const rateLimited = isRateLimited(err);
@@ -2132,8 +2134,12 @@ _makeLiveNode(agent) {
     // An agent with no tools array at all predates the "everything on by
     // default" change, so it gets the same set a new agent would. An explicit
     // [] is respected: that is someone who deliberately turned tools off.
-    const ticked = Array.isArray(agent.tools) ? agent.tools.filter(Boolean) : defaultTools();
-    let enabled = agent.memory === false ? ticked : Array.from(new Set(ticked.concat(MEMORY_TOOLS)));
+    // One owner for the agent's base set: the same helper the runTool fallback
+    // and the panel use. Core, memory and always-on are applied here; the
+    // feature tools below are added because whether they exist is decided
+    // asynchronously (browser) or by the drill (IDE). A drill still replaces
+    // the set with its own scope later.
+    let enabled = toolsForAgent(agent);
     // An agent with a standing goal needs the stop tool, and only those agents
     // are offered it — to everyone else it is a stray function in the prompt.
     if (agent.alwaysOn) {
@@ -2250,14 +2256,18 @@ _makeLiveNode(agent) {
       provider: agent.provider, endpoint: baseSpec.endpoint, model: agent.model,
       harness: harnessOverride(agent),
     });
+    // The profile is keyed by the exact tool set this turn offers. A changed
+    // set is a different problem, so an old example can never be taught back.
+    const schemaHash = schemaHashFor(enabled);
     let nativeMode = NATIVE_FAMILIES.has(family) && agent.nativeTools !== false;
-    // A remembered dialect is proof, not a guess: rememberDialect only writes
-    // after a NON-native turn whose calls every one executed cleanly. So this
-    // model answers in the prompt dialect, and offering API schemas anyway costs
-    // two wasted requests every turn -- a measured runner advertised tool
-    // support, accepted every schema, and never once sent a tool_calls frame
-    // (0/24). Native is still tried for models with no memo.
-    if (nativeMode && learnedDialect(agent.provider, agent.model, agent.id)) nativeMode = false;
+    // Native is a capability, not a preference: once this model has refused
+    // the schemas or ignored them twice, stop offering them. A text memo is
+    // NOT a reason to turn native off -- the old code did that and downgraded
+    // a capable model after one lucky prompt-dialect turn.
+    if (nativeMode) {
+      const known = nativeStateFor(family, agent.model, schemaHash);
+      if (known === 'rejected' || known === 'ignored') nativeMode = false;
+    }
     // Set when a provider rejects the forced tool_choice a drill sends. The
     // same step is retried with automatic choice before native tools are
     // dropped entirely.
@@ -2279,6 +2289,7 @@ _makeLiveNode(agent) {
         store.set('settings', settings);
         try { persistence.set('settings', store.get('settings')); } catch { /* best effort */ }
       } catch { /* best effort */ }
+      try { recordForcedChoice(family, agent.model, schemaHash, false); } catch { /* best effort */ }
       forcedChoiceRejected = true;
     };
     const describeTool = name => TOOL_REGISTRY[name]?.describe || name;
@@ -2304,7 +2315,8 @@ _makeLiveNode(agent) {
       // told to call exactly that, instead of being trusted to pick it out of
       // a schema list. Text-dialect models get the same instruction as the
       // copyable `Exact call` line in the drill block.
-      const waiting = (!forcedChoiceRejected && !forcedChoiceUnsupported() && isTrainingActive())
+      const waiting = (!forcedChoiceRejected && !forcedChoiceUnsupported() && isTrainingActive()
+        && trainingForcedChoiceEnabled())
         ? String(((trainingNow(agent).task || {}).tool) || '')
         : '';
       // Never force a tool the scope removed (the operator can deny it).
@@ -2326,14 +2338,17 @@ _makeLiveNode(agent) {
     // `dialect` is kept in a variable so the parse-failure escalation below can
     // move it without rebuilding everything. Env facts (OS, cwd, which commands
     // exist) come from the SERVER, cached — see toolManifest.js.
-    let dialect = this._brutePin(agent, nativeMode) || toolProtocolFor(agent, undefined, baseSpec.endpoint);
+    let dialect = this._brutePin(agent, nativeMode) || toolProtocolFor(agent, undefined, baseSpec.endpoint, schemaHash);
     // The prompt shape taught for the reply being built. The brute sweep reads
     // it back at outcome time, so every reassignment of `dialect` below keeps
     // it in sync — the recorded shape is always the one actually taught.
     let attemptShape = dialect;
     const envFacts = await getEnvFacts().catch(() => null);
-    let instructions = buildToolInstructions(enabled, sandboxRoot,
-      nativeMode ? 'native-api' : dialect, envFacts);
+    const promptFor = () => buildToolInstructions(enabled, sandboxRoot,
+      nativeMode ? 'native-api' : dialect, envFacts, {
+        exemplars: nativeMode ? [] : exemplarsFor(family, agent.model, schemaHash, dialect),
+      });
+    let instructions = promptFor();
     if (instructions) {
       // Prepend, never overwrite index 0. A messages array with no system
       // message starts with the oldest history turn, and overwriting that
@@ -2495,12 +2510,20 @@ _makeLiveNode(agent) {
         // request before doing any work. Retry the same step in the prompt
         // dialect rather than failing the turn. Only the first step is retried:
         // later failures are real work, not a capability probe.
-        if (nativeMode && step === 0 && err?.name !== 'AbortError'
+        // Only a refusal that NAMES the tool schema is a capability verdict.
+        // A 400 for a bad model id, a max-token refusal or a context overflow
+        // is not the model rejecting native calls, and treating it as one used
+        // to switch native off for a capable model forever.
+        const refusal = String(err?.message || '');
+        const schemaRefusal = /tool|function|schema|tool_choice|tools/i.test(refusal);
+        if (nativeMode && step === 0 && err?.name !== 'AbortError' && schemaRefusal
+            && !isContextOverflow(err?.message || err)
             && (Number(err?.status) === 400 || Number(err?.status) === 422)) {
+          recordNativeOutcome(family, agent.model, schemaHash, 'rejected');
           nativeMode = false;
-          dialect = toolProtocolFor(agent, undefined, baseSpec.endpoint);
+          dialect = toolProtocolFor(agent, undefined, baseSpec.endpoint, schemaHash);
           attemptShape = dialect;
-          const promptInstructions = buildToolInstructions(enabled, sandboxRoot, dialect, envFacts);
+          const promptInstructions = promptFor();
           const sysIdx = working.findIndex(m => m && m.role === 'system');
           if (sysIdx !== -1) {
             const old = String(working[sysIdx].content || '');
@@ -2573,6 +2596,9 @@ _makeLiveNode(agent) {
         const { arg, note } = nativeToolArgs(tool, aliasToolArgs(tool, c.arguments));
         return { tool, arg, note, native: true };
       });
+      if (calls.length && lastForcedChoice && calls.some(c => c.native)) {
+        try { recordForcedChoice(family, agent.model, schemaHash, true); } catch { /* measurement only */ }
+      }
       if (!calls.length) {
         // Several tool calls may share one reply; they run in order (see
         // parseToolCalls). A call that needs another call's result must still
@@ -2581,6 +2607,29 @@ _makeLiveNode(agent) {
           calls.push({ tool: call.tool, arg: call.arg });
         }
       }
+      // One row per model call. The server folds these into a per-model report;
+      // the counts here are what tell the operator whether the prompt or the
+      // syntax is costing the requests.
+      try {
+        const usage = res && res.usage ? res.usage : {};
+        const looksLikeCall = enabled.length > 0 && looksLikeToolReply(chunk);
+        learnEvent({
+          type: 'model_call', agentId: agent.id, agentName: agent.name,
+          provider: agent.provider, model: agent.model, family, schemaHash,
+          native: !!nativeMode, dialect: nativeMode ? 'native' : attemptShape,
+          parseFail: !calls.length && looksLikeCall,
+          retries: parseRetries, step,
+          promptTokens: Number(usage.prompt || 0),
+          completionTokens: Number(usage.completion || 0),
+          drill: isTrainingActive(),
+        });
+        recordModelCall({
+          family, model: agent.model, schemaHash, native: !!nativeMode,
+          parseFail: !calls.length && looksLikeCall, retries: parseRetries,
+          promptTokens: Number(usage.prompt || 0),
+          completionTokens: Number(usage.completion || 0),
+        });
+      } catch { /* measurement never changes the turn */ }
       if (!calls.length) {
         // A forced tool_choice that the runner accepted but did not honour
         // (it came back with prose and no tool call) is just as unsupported
@@ -2605,7 +2654,12 @@ _makeLiveNode(agent) {
         // Brute-force every untried dialect before giving up: plain, json,
         // native, anthropic. The first guess is already in triedDialects, so
         // up to three reteaches cover the whole set.
-        if (looksLikeTool && parseRetries < 3 && !outOfTime() && !(signal && signal.aborted)) {
+        // One re-teach outside training. A four-shape sweep is four full
+        // requests on a free tier, and the third one almost never pays: the
+        // measured recovery was the JSON fallback, not the third shape. During
+        // a drill the sweep stays available because that is what it is for.
+        const parseRetryMax = isTrainingActive() ? 3 : 1;
+        if (looksLikeTool && parseRetries < parseRetryMax && !outOfTime() && !(signal && signal.aborted)) {
           // Hyper brute: the sweep order replaces the heuristic, so a same-turn
           // reteach and the next turn agree on what comes next. Undefined (not
           // null) means brute is not sweeping and the heuristic still decides.
@@ -2614,6 +2668,8 @@ _makeLiveNode(agent) {
           if (alt) {
             parseRetries++;
             this._bruteNoteTaught(agent, attemptShape);
+            recordDialectFail(agent.provider, agent.model, attemptShape, agent.id);
+            recordDialectOutcome(family, agent.model, schemaHash, attemptShape, false);
             attemptShape = alt;
             // An extra model call with no visible cause is the worst thing a run
             // trace can hide: this one exists because a reply LOOKED like a call
@@ -2626,7 +2682,7 @@ _makeLiveNode(agent) {
             });
             triedDialects.add(alt);
             dialect = alt;
-            const reteach = buildToolInstructions(enabled, sandboxRoot, dialect, envFacts);
+            const reteach = promptFor();
             const si = working.findIndex(m => m && m.role === 'system');
             if (si !== -1) {
               const old = String(working[si].content || '');
@@ -2700,10 +2756,11 @@ _makeLiveNode(agent) {
           nativeMode, nudgedInNative: nativeNudged, fallbackUsed: nativeFallbackUsed,
         }) && !outOfTime() && !(signal && signal.aborted)) {
           nativeFallbackUsed = true;
+          recordNativeOutcome(family, agent.model, schemaHash, 'ignored');
           nativeMode = false;
-          dialect = toolProtocolFor(agent, undefined, baseSpec.endpoint);
+          dialect = toolProtocolFor(agent, undefined, baseSpec.endpoint, schemaHash);
           attemptShape = dialect;
-          const promptDialect = buildToolInstructions(enabled, sandboxRoot, dialect, envFacts);
+          const promptDialect = promptFor();
           const sysAt = working.findIndex(m => m && m.role === 'system');
           if (sysAt !== -1) {
             const old = String(working[sysAt].content || '');
@@ -2872,6 +2929,22 @@ _makeLiveNode(agent) {
         record.status = toolResultStatus(asText(result));
         record.ms = Date.now() - record.started;
         record.result = toolResultForUi(result, record.display);
+        try {
+          const ok = record.status === 'ok';
+          if (call.native) recordNativeOutcome(family, agent.model, schemaHash, 'works');
+          recordToolOutcome({
+            family, model: agent.model, schemaHash,
+            dialect: call.native ? 'native' : attemptShape,
+            tool: call.tool, arg: call.arg, ok,
+            teach: !call.native && !nativeMode,
+          });
+          learnEvent({
+            type: 'tool_call', agentId: agent.id, agentName: agent.name,
+            provider: agent.provider, model: agent.model, family, schemaHash,
+            native: !!call.native, dialect: call.native ? 'native' : attemptShape,
+            step, tool: call.tool, ok,
+          });
+        } catch { /* measurement never changes the turn */ }
         this._paintToolCalls(liveNode, log);
         const liveVerdict = this._publishDrillLive(agent, log);
         if (drillBefore && liveVerdict) {
@@ -3012,6 +3085,7 @@ _makeLiveNode(agent) {
       }
       if (allOk && realOk && drillOk) {
         rememberDialect(agent.provider, agent.model, dialect, agent.id);
+        try { recordDialectOutcome(family, agent.model, schemaHash, dialect, true); } catch { /* best effort */ }
       }
 
       if (shownCall) {
@@ -3197,7 +3271,10 @@ _makeLiveNode(agent) {
     // provider key. pickKey rotates after the operator's request count.
     const poolKey = poolEnabled() ? pickKey(found, agent) : null;
     const effectiveKey = agent.keyOverride || (poolKey && poolKey.key) || found.apiKey || '';
-    if (!effectiveKey) {
+    // Auth Type None means no credential goes out at all — api.js only attaches
+    // a header for bearer/x-api-key — so a local, unauthenticated endpoint must
+    // not be blocked here for a key it would never send.
+    if (!effectiveKey && found.authType !== 'none') {
       throw new Error(`No API key for ${found.name} — paste a current key into the provider's Key box, `
         + `or give ${agent.name} its own Key Override.`);
     }
@@ -3310,6 +3387,22 @@ _makeLiveNode(agent) {
       try {
         const streamed = await this._runWithTools(
           prompt, agent, provider, effectiveKey, signal, liveNode, attachments, commsCtx);
+        // One turn row: this is the denominator for requests per completed
+        // turn. Model and tool rows exist without it, so the report showed a
+        // requests/turn of 0 forever.
+        if (streamed) {
+          try {
+            learnEvent({
+              type: 'turn', agentId: agent.id, agentName: agent.name,
+              provider: agent.provider, model: agent.model,
+              family: detectFamily({ provider: agent.provider, endpoint: provider?.endpoint, model: agent.model, harness: harnessOverride(agent) }),
+              drill: isTrainingActive(),
+              requests: Number(streamed.steps || 0),
+              toolCalls: Array.isArray(streamed.toolCalls) ? streamed.toolCalls.length : 0,
+              ok: !streamed.failed && !streamed.exhausted,
+            });
+          } catch { /* measurement never changes the turn */ }
+        }
         if (streamed && (streamed.content || streamed.reasoning
           || (streamed.toolCalls && streamed.toolCalls.length))) {
           return {

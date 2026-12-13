@@ -7,7 +7,7 @@
 // MICROPHONE.JS — Speech-to-text
 // ============================================
 
-import { store } from '../store.js?v=512';
+import { store } from '../store.js?v=515';
 
 export class Microphone {
   constructor() {

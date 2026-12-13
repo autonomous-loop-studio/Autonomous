@@ -21,11 +21,11 @@
 // card and by the same button on the 2D metrics modal. The renderers are the
 // trace panel's, so there is one implementation of each row and three doors.
 
-import { store } from '../store.js?v=512';
-import { esc } from '../utils.js?v=512';
-import { api } from '../api.js?v=512';
-import * as comms from '../commsLog.js?v=512';
-import { commsHtml, execHtml } from './tracePanel.js?v=512';
+import { store } from '../store.js?v=515';
+import { esc } from '../utils.js?v=515';
+import { api } from '../api.js?v=515';
+import * as comms from '../commsLog.js?v=515';
+import { commsHtml, execHtml } from './tracePanel.js?v=515';
 
 export class AgentRecord {
   constructor() {

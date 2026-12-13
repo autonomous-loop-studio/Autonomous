@@ -7,8 +7,8 @@
 // THINKINGPANEL.JS — Thinking overlay panel
 // ============================================
 
-import { store } from '../store.js?v=512';
-import { esc, scrollFollowWanted } from '../utils.js?v=512';
+import { store } from '../store.js?v=515';
+import { esc, scrollFollowWanted } from '../utils.js?v=515';
 
 export class ThinkingPanel {
   constructor() {

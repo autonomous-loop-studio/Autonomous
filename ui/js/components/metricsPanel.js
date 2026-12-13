@@ -7,9 +7,9 @@
 // METRICSPANEL.JS — Per-session usage metrics modal
 // ============================================
 
-import { store } from '../store.js?v=512';
-import { api } from '../api.js?v=512';
-import { esc, agentCode } from '../utils.js?v=512';
+import { store } from '../store.js?v=515';
+import { api } from '../api.js?v=515';
+import { esc, agentCode } from '../utils.js?v=515';
 
 function fmt(n) {
   n = Math.round(n || 0);

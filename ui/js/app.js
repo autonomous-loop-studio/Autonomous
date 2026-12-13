@@ -7,18 +7,18 @@
 // APP.JS — Bootstrap & wiring only
 // ============================================
 
-import { store, APP_VERSION } from './store.js?v=512';
-import { K } from './storage.js?v=512';
-import { persistence, DEFAULT_AGENTS, DEFAULT_PROVIDERS } from './persistence.js?v=512';
-import { esc, downloadFile } from './utils.js?v=512';
-import { startStateSync } from './stateSync.js?v=512';
-import { api } from './api.js?v=512';
-import { repairStaleJails } from './agentConfig.js?v=512';
-import { themeManager } from './themes.js?v=512';
-import { Sidebar } from './components/sidebar.js?v=512';
-import { Chat } from './components/chat.js?v=512';
-import { TopologyGraph } from './components/topology.js?v=512';
-import { initTopoPanel } from './components/topoPanel.js?v=512';
+import { store, APP_VERSION } from './store.js?v=515';
+import { K } from './storage.js?v=515';
+import { persistence, DEFAULT_AGENTS, DEFAULT_PROVIDERS } from './persistence.js?v=515';
+import { esc, downloadFile } from './utils.js?v=515';
+import { startStateSync } from './stateSync.js?v=515';
+import { api } from './api.js?v=515';
+import { repairStaleJails } from './agentConfig.js?v=515';
+import { themeManager } from './themes.js?v=515';
+import { Sidebar } from './components/sidebar.js?v=515';
+import { Chat } from './components/chat.js?v=515';
+import { TopologyGraph } from './components/topology.js?v=515';
+import { initTopoPanel } from './components/topoPanel.js?v=515';
 
 /**
  * The 3D topology pulls in three.js (~700KB) through the import map. Loaded
@@ -27,34 +27,34 @@ import { initTopoPanel } from './components/topoPanel.js?v=512';
  * of taking the whole app down with a failed static import.
  */
 function loadTopology3D() {
-  return import('./components/topology3d/index.js?v=512')
+  return import('./components/topology3d/index.js?v=515')
     .then(m => m.Topology3D)
     .catch(err => {
       console.warn('[topology] 3D view unavailable, using the 2D chart:', err);
       return null;
     });
 }
-import { RoutingChart } from './components/routingChart.js?v=512';
-import { AgentEditor } from './components/agentEditor.js?v=512';
-import { ProviderEditor } from './components/providerEditor.js?v=512';
-import { Microphone } from './components/microphone.js?v=512';
-import { ExportPanel } from './components/export.js?v=512';
-import { ThinkingPanel } from './components/thinkingPanel.js?v=512';
-import { TerminalPanel } from './components/terminalPanel.js?v=512';
-import { MetricsPanel } from './components/metricsPanel.js?v=512';
-import { TracePanel } from './components/tracePanel.js?v=512';
-import { AgentRecord } from './components/agentRecord.js?v=512';
-import { preloadAvatars, wireAvatarThinking } from './components/avatar.js?v=512';
-import { bindMemoryTools, bindSandboxNow, initCustomTools } from './tools.js?v=512';
-import { initApprovals } from './approvals.js?v=512';
-import * as memory from './memory.js?v=512';
-import { audio } from './audio.js?v=512';
-import { AlwaysOn } from './alwaysOn.js?v=512';
-import { ApiLab } from './apiLab.js?v=512';
-import { BrainLab } from './brainlab.js?v=512';
-import { IdeScreen } from './ideScreen.js?v=512';
-import { BrowserView } from './components/browserView.js?v=512';
-import { initKeyboardAvoid } from './keyboard.js?v=512';
+import { RoutingChart } from './components/routingChart.js?v=515';
+import { AgentEditor } from './components/agentEditor.js?v=515';
+import { ProviderEditor } from './components/providerEditor.js?v=515';
+import { Microphone } from './components/microphone.js?v=515';
+import { ExportPanel } from './components/export.js?v=515';
+import { ThinkingPanel } from './components/thinkingPanel.js?v=515';
+import { TerminalPanel } from './components/terminalPanel.js?v=515';
+import { MetricsPanel } from './components/metricsPanel.js?v=515';
+import { TracePanel } from './components/tracePanel.js?v=515';
+import { AgentRecord } from './components/agentRecord.js?v=515';
+import { preloadAvatars, wireAvatarThinking } from './components/avatar.js?v=515';
+import { bindMemoryTools, bindSandboxNow, initCustomTools } from './tools.js?v=515';
+import { initApprovals } from './approvals.js?v=515';
+import * as memory from './memory.js?v=515';
+import { audio } from './audio.js?v=515';
+import { AlwaysOn } from './alwaysOn.js?v=515';
+import { ApiLab } from './apiLab.js?v=515';
+import { BrainLab } from './brainlab.js?v=515';
+import { IdeScreen } from './ideScreen.js?v=515';
+import { BrowserView } from './components/browserView.js?v=515';
+import { initKeyboardAvoid } from './keyboard.js?v=515';
 
 
 document.addEventListener('DOMContentLoaded', async () => {

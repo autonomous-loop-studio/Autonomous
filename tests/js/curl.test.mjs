@@ -4,7 +4,10 @@
  */
 
 // Shell + curl + JSON API parsing tests.
-import { parseCurl, substituteCurlTemplate } from '../../ui/js/curlParser.js?v=303';
+import { readFileSync } from 'node:fs';
+const appVersion = (readFileSync(new URL('../../ui/js/store.js', import.meta.url), 'utf8')
+  .match(/APP_VERSION\s*=\s*(\d+)/) || [])[1] || '';
+const { parseCurl, substituteCurlTemplate } = await import(`../../ui/js/curlParser.js?v=${appVersion}`);
 
 let pass = 0, fail = 0;
 const ok = (cond, name) => { if (cond) pass++; else { fail++; console.error('FAIL:', name); } };

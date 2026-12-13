@@ -18,10 +18,10 @@
 // Toggle: Config → Harness / Dialect → "Dynamic tools" (settings.dynamicTools). Off = the
 // exact classic toolInstructions() output, byte for byte.
 
-import { store } from './store.js?v=512';
-import { api } from './api.js?v=512';
-import { toolInstructions } from './tools.js?v=512';
-import { visibleRoots } from './utils.js?v=512';
+import { store } from './store.js?v=515';
+import { api } from './api.js?v=515';
+import { toolInstructions } from './tools.js?v=515';
+import { visibleRoots } from './utils.js?v=515';
 
 const TTL_MS = 5 * 60 * 1000;
 let _facts = null;
@@ -132,8 +132,9 @@ function envHeader(env, enabledTools) {
  * @param {string}   dialect        'json' | 'plain' | 'native' | 'anthropic' | 'native-api'
  * @param {object}   env            getEnvFacts() result (or null)
  */
-export function buildToolInstructions(enabledTools, sandboxRoot, dialect, env) {
-  const base = toolInstructions(enabledTools, sandboxRoot, dialect);
+export function buildToolInstructions(enabledTools, sandboxRoot, dialect, env, options = {}) {
+  const compact = (store.get('settings') || {}).toolPromptCompact !== false;
+  const base = toolInstructions(enabledTools, sandboxRoot, dialect, { ...options, compact });
   if (!base || !dynamicToolsEnabled() || !env) return base;
   const header = envHeader(env, enabledTools);
   return header ? `${header}\n${base}` : base;

@@ -16,7 +16,7 @@
 //     the fix; runTool() enforces it.
 
 import { nativeToolDefs } from '../../ui/js/nativeTools.js';
-import { toolsForAgent, deniedToolNames } from '../../ui/js/tools.js';
+import { toolsForAgent, deniedToolNames, defaultTools } from '../../ui/js/tools.js';
 
 let pass = 0, fail = 0;
 const errors = [];
@@ -58,6 +58,11 @@ eq(toolsForAgent({ tools: ['exec'], memory: false, alwaysOn: true }),
   ['exec', 'declare_goal_complete'], 'always-on adds the stop tool');
 ok(toolsForAgent({ tools: ['not_a_tool'] }).length > 0,
   'unknown names are filtered out rather than passed through');
+const fresh = toolsForAgent({});
+eq(fresh.length, defaultTools().length + 4,
+  'a new agent sees every default tool plus the four memory tools');
+ok(['show_file', 'show_command', 'show_find', 'show_url'].every(t => fresh.includes(t)),
+  'a new agent sees all four show tools');
 ok(Array.isArray(deniedToolNames()), 'the deny list reads as an array');
 
 console.log('-'.repeat(60));

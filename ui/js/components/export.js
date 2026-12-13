@@ -7,9 +7,9 @@
 // EXPORT.JS — Export functionality
 // ============================================
 
-import { store } from '../store.js?v=512';
-import { api } from '../api.js?v=512';
-import { esc, formatTime, downloadFile, agentCode } from '../utils.js?v=512';
+import { store } from '../store.js?v=515';
+import { api } from '../api.js?v=515';
+import { esc, formatTime, downloadFile, agentCode } from '../utils.js?v=515';
 
 export class ExportPanel {
   constructor() {

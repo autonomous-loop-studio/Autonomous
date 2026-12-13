@@ -7,12 +7,12 @@
 // API.JS — PHP backend client
 // ============================================
 
-import { store } from './store.js?v=512';
-import { acquire, note429 } from './rateGovernor.js?v=512';
-import { latency } from './latency.js?v=512';
-import { detectFamily, outputText, outputUsage } from './harness.js?v=512';
-import { createNativeCallState, ingestNativeDelta, nativeCalls } from './nativeTools.js?v=512';
-import { mergeUsage, googleFinishReason, finishReasonFrom } from './streamShape.js?v=512';
+import { store } from './store.js?v=515';
+import { acquire, note429, noteUsage } from './rateGovernor.js?v=515';
+import { latency } from './latency.js?v=515';
+import { detectFamily, outputText, outputUsage } from './harness.js?v=515';
+import { createNativeCallState, ingestNativeDelta, nativeCalls } from './nativeTools.js?v=515';
+import { mergeUsage, googleFinishReason, finishReasonFrom } from './streamShape.js?v=515';
 
 latency.bindStore(store);
 
@@ -680,8 +680,10 @@ class ApiClient {
 
   async _relayCallCore(spec, signal, lat) {
     // Paced like every other model call: a burst of one-shot fallbacks spends
-    // the same shared bucket as the streams do.
-    const gov = await acquire(spec || {}, { signal });
+    // the same shared bucket as the streams do. The estimate lets a tokens-per-
+    // minute cap see a large prompt before it is sent.
+    const estimate = Math.ceil(JSON.stringify(spec?.messages || spec?.prompt || '').length / 4);
+    const gov = await acquire({ ...(spec || {}), estimated_tokens: estimate }, { signal });
     lat?.started();
     let data;
     try {
@@ -694,6 +696,11 @@ class ApiClient {
     // Still teach the bucket: the next caller waits instead of refusing.
     if (!data?.success && Number(data?.status) === 429) {
       try { note429(gov.key, undefined); } catch {}
+    }
+    if (data?.usage) {
+      const u = data.usage;
+      const total = Number(u.total || (Number(u.prompt || 0) + Number(u.completion || 0))) || 0;
+      try { noteUsage(gov.budgetKey || gov.key, total); } catch { /* measurement only */ }
     }
     return data;
   }
@@ -729,10 +736,12 @@ class ApiClient {
     }
   }
 
-  async _relayStreamCore(spec, { onDelta, onReasoning, signal } = {}, lat = null) {
+  async _relayStreamCore(spec, { onDelta, onReasoning, signal, retry = false } = {}, lat = null) {
     // The single choke point: every streaming agent call waits for a slot on
-    // its host+key bucket first, so a fan-out queues instead of 429ing.
-    const gov = await acquire(spec || {}, { signal });
+    // its host+key bucket first, so a fan-out queues instead of 429ing. The
+    // estimate lets a tokens-per-minute cap see a large prompt before it is sent.
+    const estimate = Math.ceil(JSON.stringify(spec?.messages || spec?.prompt || '').length / 4);
+    const gov = await acquire({ ...(spec || {}), estimated_tokens: estimate }, { signal, retry });
     lat?.started();
     const res = await fetch(`${this.baseUrl}/llm`, {
       method: 'POST',
@@ -1023,9 +1032,19 @@ class ApiClient {
       }
       if (streamMeta.retryAfterMs != null) err.retryAfterMs = streamMeta.retryAfterMs;
       if (streamMeta.status === 429) { try { note429(gov.key, err.retryAfterMs); } catch {} }
+      // A stream that died after spending tokens still spent them. Counting it
+      // only on success let a retry loop overrun the daily token budget.
+      if (usage) {
+        const spent = Number(usage.total || (Number(usage.prompt || 0) + Number(usage.completion || 0))) || 0;
+        try { noteUsage(gov.budgetKey || gov.key, spent); } catch { /* measurement only */ }
+      }
       throw err;
     }
 
+    if (usage) {
+      const total = Number(usage.total || (Number(usage.prompt || 0) + Number(usage.completion || 0))) || 0;
+      try { noteUsage(gov.budgetKey || gov.key, total); } catch { /* measurement only */ }
+    }
     return {
       content, reasoning, usage, finishReason,
       reasoningOnly: !sawDelta && !!reasoning,
@@ -1051,7 +1070,8 @@ class ApiClient {
 
   async _callProviderCore(provider, messages, options = {}, signal, lat = null) {
     // Same bucket as the relayed calls: a direct call spends the same key.
-    const gov = await acquire({ endpoint: provider?.endpoint, api_key: provider?.apiKey, agent_id: options.agentId }, { signal });
+    const estimate = Math.ceil(JSON.stringify(messages || '').length / 4);
+    const gov = await acquire({ endpoint: provider?.endpoint, api_key: provider?.apiKey, agent_id: options.agentId, estimated_tokens: estimate }, { signal });
     lat?.started();
     const headers = { 'Content-Type': 'application/json' };
 
@@ -1095,6 +1115,11 @@ class ApiClient {
     // direct call report a token-ceiling cut-off the same way a relayed stream
     // does, instead of presenting a truncated reply as a short answer.
     const family = detectFamily({ endpoint: provider?.endpoint, model: options.model || '' });
+    const used = this._parseUsage(data, provider);
+    if (used) {
+      const total = Number(used.total || (Number(used.prompt || 0) + Number(used.completion || 0))) || 0;
+      try { noteUsage(gov.budgetKey || gov.key, total); } catch { /* measurement only */ }
+    }
     return {
       content: this._parseProviderResponse(data, provider),
       usage: this._parseUsage(data, provider),

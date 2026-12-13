@@ -30,10 +30,10 @@
 //    above the apps drop-down; panels tuck away while a node card is open
 //  - chat: drag-to-widen, expand-to-screen, adjustable background alpha
 
-import { store } from './store.js?v=512';
-import { persistence } from './persistence.js?v=512';
-import { planDrawer } from './drawerState.js?v=512';
-import { resolveIface, normalizeIface, IFACE_EVENT } from './ifaceMode.js?v=512';
+import { store } from './store.js?v=515';
+import { persistence } from './persistence.js?v=515';
+import { planDrawer } from './drawerState.js?v=515';
+import { resolveIface, normalizeIface, IFACE_EVENT } from './ifaceMode.js?v=515';
 
 const MQ = window.matchMedia('(min-width: 1025px)');
 const root = document.documentElement;
@@ -89,7 +89,7 @@ function ensureCss() {
   if (document.querySelector('link[data-d26]')) return;
   const l = document.createElement('link');
   l.rel = 'stylesheet';
-  l.href = 'ui/css/desktop2026.css?v=512';
+  l.href = 'ui/css/desktop2026.css?v=515';
   l.dataset.d26 = '1';
   document.head.appendChild(l);
 }

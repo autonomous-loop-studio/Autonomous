@@ -7,8 +7,8 @@
 // THEMES.JS — Theme manager
 // ============================================
 
-import { store } from './store.js?v=512';
-import { K } from './storage.js?v=512';
+import { store } from './store.js?v=515';
+import { K } from './storage.js?v=515';
 
 const THEMES = ['dark', 'matrix', 'cyberpunk'];
 

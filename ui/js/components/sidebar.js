@@ -7,24 +7,24 @@
 // SIDEBAR.JS — Sidebar tabs controller
 // ============================================
 
-import { store } from '../store.js?v=512';
-import { K } from '../storage.js?v=512';
-import { persistence } from '../persistence.js?v=512';
-import { api } from '../api.js?v=512';
-import { isNoTokenError } from '../apiError.js?v=512';
-import { esc, escAttr, timeAgo, agentCode, copyToClipboard, downloadFile, DEFAULT_HISTORY_TURNS } from '../utils.js?v=512';
-import { errText } from '../api.js?v=512';
-import { TOOL_REGISTRY, sandboxBindingReport, bindSandboxNow } from '../tools.js?v=512';
-import { refreshAgentClocks, initClocks } from '../agentClock.js?v=512';
-import { snapshot } from '../rateGovernor.js?v=512';
-import { trainingStepList, trainingKickoffFor, drillVerdictText, reachedCleanTarget, trainingCleanTarget, trainingDifficulty, trainingDifficultyLabel, trainingDifficultyHint, trainingTasksFor, normalizeCustomSteps, CUSTOM_STEP_MAX, showsEveryPass, trainingFileFor, formatPassLine, trainingAccuracy, hyperBruteEnabled } from '../training.js?v=512';
-import { resetBrowserEnabled } from '../toolManifest.js?v=512';
-import { listDialectMemos, forgetDialect, protocolLabel, dialectDurableSettings } from '../harness.js?v=512';
-import { perf } from '../perf.js?v=512';
-import { normalizeIface, IFACE_EVENT } from '../ifaceMode.js?v=512';
-import { audio } from '../audio.js?v=512';
-import { localEndpoints, hostOf } from '../localEndpoints.js?v=512';
-import { BACKUP_SECTIONS, sanitizeBackupName, defaultBackupName, summarizeBackup, backupTokenDiffers } from '../backupSections.js?v=512';
+import { store } from '../store.js?v=515';
+import { K } from '../storage.js?v=515';
+import { persistence } from '../persistence.js?v=515';
+import { api } from '../api.js?v=515';
+import { isNoTokenError } from '../apiError.js?v=515';
+import { esc, escAttr, timeAgo, agentCode, copyToClipboard, downloadFile, DEFAULT_HISTORY_TURNS } from '../utils.js?v=515';
+import { errText } from '../api.js?v=515';
+import { TOOL_REGISTRY, sandboxBindingReport, bindSandboxNow } from '../tools.js?v=515';
+import { refreshAgentClocks, initClocks } from '../agentClock.js?v=515';
+import { snapshot } from '../rateGovernor.js?v=515';
+import { trainingStepList, trainingKickoffFor, drillVerdictText, reachedCleanTarget, trainingCleanTarget, trainingDifficulty, trainingDifficultyLabel, trainingDifficultyHint, trainingTasksFor, normalizeCustomSteps, CUSTOM_STEP_MAX, showsEveryPass, trainingFileFor, formatPassLine, trainingAccuracy, hyperBruteEnabled } from '../training.js?v=515';
+import { resetBrowserEnabled } from '../toolManifest.js?v=515';
+import { listDialectMemos, forgetDialect, protocolLabel, dialectDurableSettings } from '../harness.js?v=515';
+import { perf } from '../perf.js?v=515';
+import { normalizeIface, IFACE_EVENT } from '../ifaceMode.js?v=515';
+import { audio } from '../audio.js?v=515';
+import { localEndpoints, hostOf } from '../localEndpoints.js?v=515';
+import { BACKUP_SECTIONS, sanitizeBackupName, defaultBackupName, summarizeBackup, backupTokenDiffers } from '../backupSections.js?v=515';
 
 // Config section open/closed state. Session-only on purpose: a fresh load
 // always starts with every section collapsed, and the ones you open stay open
@@ -2160,6 +2160,9 @@ export class Sidebar {
     put('alwaysOnMaxIterations', num('sbAlwaysOnMaxIter', 0, 10000, 0));
     put('alwaysOnMaxMinutes', num('sbAlwaysOnMaxMin', 0, 100000, 0));
     put('rateLimitRpm', num('sbGovRpm', 0, 600, 0));
+    put('rateLimitTpm', num('sbGovTpm', 0, 10000000, 0));
+    put('rateDailyRequests', num('sbGovDailyReq', 0, 1000000, 0));
+    put('rateDailyTokens', num('sbGovDailyTok', 0, 1000000000, 0));
     // Multiply only a real number: num() returns null when the field is not in
     // the DOM yet (this runs BEFORE renderConfig builds it), and null * 1000 is
     // 0 -- which put() would happily store, zeroing the saved wait every time
@@ -2346,6 +2349,21 @@ const ghost = { on: true, color: '#a8c0d8', size: 11, opacity: 0.3, ...(settings
           <label class="form-label">Longest single wait (seconds)</label>
           <input type="number" class="form-input" id="sbGovMaxWait" min="5" max="600" value="${Math.round((settings.rateLimitMaxWaitMs ?? 65000) / 1000)}">
           <div class="form-hint">Past this the call goes out anyway and the retry path takes over. A wait that long means the key is saturated.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tokens per minute, per key <span class="form-hint-inline">0 = off</span></label>
+          <input type="number" class="form-input" id="sbGovTpm" min="0" max="10000000" step="1000" value="${settings.rateLimitTpm ?? 0}">
+          <div class="form-hint">A large prompt waits until the last minute's tokens have aged out. This is the cap free tiers hit before the request cap, because one 6k-token turn costs as much as 30 small ones.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Requests per day, per key <span class="form-hint-inline">0 = off</span></label>
+          <input type="number" class="form-input" id="sbGovDailyReq" min="0" max="1000000" value="${settings.rateDailyRequests ?? 0}">
+          <div class="form-hint">Ordinary calls may use 80%; the last 20% is held for retries. At the cap a call stops with a clear message instead of spending a request to learn it failed. Resets at UTC midnight.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tokens per day, per key <span class="form-hint-inline">0 = off</span></label>
+          <input type="number" class="form-input" id="sbGovDailyTok" min="0" max="1000000000" step="100000" value="${settings.rateDailyTokens ?? 0}">
+          <div class="form-hint">Counts real usage reported by the provider, including streams. Also keeps a 20% retry reserve. Distinct from the display budget above, which only paints agent cards.</div>
         </div>
         <div class="form-group">
           <label class="form-label">Token budget, per key <span class="form-hint-inline">0 = off</span></label>
@@ -2566,6 +2584,11 @@ const ghost = { on: true, color: '#a8c0d8', size: 11, opacity: 0.3, ...(settings
       ${this._cfgSection('harness', 'Harness / Dialect', (settings.dynamicTools !== false || settings.toolDialectMemo !== false)
         ? { text: 'ON', cls: 'ok' } : { text: 'OFF' }, `
         <div class="toggle-row">
+          <span class="toggle-label">Compact tool prompt <span class="form-hint-inline">one example per call shape</span></span>
+          <div class="toggle ${settings.toolPromptCompact !== false ? 'active' : ''}" id="sbCompactPrompt"><div class="toggle-knob"></div></div>
+        </div>
+        <div class="form-hint">On (default): one example per call shape and short descriptions — the biggest single cut in prompt tokens. The tools offered still come from each agent's own ticks. Off restores the old per-tool template for comparison.</div>
+        <div class="toggle-row">
           <span class="toggle-label">Dynamic tools <span class="form-hint-inline">adapt to the model &amp; server</span></span>
           <div class="toggle ${settings.dynamicTools !== false ? 'active' : ''}" id="sbDynTools"><div class="toggle-knob"></div></div>
         </div>
@@ -2574,8 +2597,8 @@ const ghost = { on: true, color: '#a8c0d8', size: 11, opacity: 0.3, ...(settings
           <span class="toggle-label">Remember the working dialect</span>
           <div class="toggle ${settings.toolDialectMemo !== false ? 'active' : ''}" id="sbDialectMemo"><div class="toggle-knob"></div></div>
         </div>
-        <div class="form-hint">Once an agent's tool calls parse AND execute, remember which dialect worked for that agent (and the provider + model it ran on) and start there next time. Another agent on the same model is unaffected, and a model switch makes it learn again. Off re-derives it every turn.</div>
-        <div class="form-hint" style="margin-top:8px">Learned dialects, filed per agent id — the id never changes, while provider and model names can be retyped or relayed, so those are shown for context only. Forgetting here is immediate.</div>
+        <div class="form-hint">The shared model profile (family + model + tool-set hash) now decides the protocol: native when it works, otherwise the proven text shape with the model's own accepted calls. Native is never switched off by a text success. This toggle only controls the legacy per-agent memo, read when no profile exists yet. Off re-derives it every turn.</div>
+        <div class="form-hint" style="margin-top:8px">Legacy memos, filed per agent id. The shared profile is not listed here; open an agent to see and forget its model profile. Forgetting here is immediate.</div>
         <div id="sbDialectList" style="margin-top:8px"></div>
         <div class="toggle-row">
           <span class="toggle-label">Negative memo <span class="form-hint-inline">deprioritize what failed</span></span>
@@ -3087,6 +3110,7 @@ const ghost = { on: true, color: '#a8c0d8', size: 11, opacity: 0.3, ...(settings
     // Harness / Dialect: every switch reads live from settings, so a change
     // takes effect on the next turn with no SAVE.
     this._initToggle('sbDynTools', (val) => store.set('settings.dynamicTools', val));
+    this._initToggle('sbCompactPrompt', (val) => store.set('settings.toolPromptCompact', val));
     this._initToggle('sbDialectMemo', (val) => store.set('settings.toolDialectMemo', val));
     this._initToggle('sbDialectNeg', (val) => store.set('settings.dialectNegMemo', val));
     this._initToggle('sbDialectColdHint', (val) => store.set('settings.dialectColdHint', val));
@@ -3498,6 +3522,9 @@ const ghost = { on: true, color: '#a8c0d8', size: 11, opacity: 0.3, ...(settings
       if (Number.isFinite(sbPitchSave)) store.set('settings.audioPitch', sbPitchSave);
       // Rate governor numbers land on SAVE; the toggles above are already live.
       store.set('settings.rateLimitRpm', clamp('sbGovRpm', 0, 600, 0));
+      store.set('settings.rateLimitTpm', clamp('sbGovTpm', 0, 10000000, 0));
+      store.set('settings.rateDailyRequests', clamp('sbGovDailyReq', 0, 1000000, 0));
+      store.set('settings.rateDailyTokens', clamp('sbGovDailyTok', 0, 1000000000, 0));
       store.set('settings.rateLimitMaxWaitMs', clamp('sbGovMaxWait', 5, 600, 65) * 1000);
       store.set('settings.tokenBudget', clamp('sbTokenBudget', 0, 1000000000, 0));
 

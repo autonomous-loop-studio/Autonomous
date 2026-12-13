@@ -25,8 +25,9 @@
  *
  * So this file reads the numbers the way the update check does (`Update::
  * versionPairIn`, not a second hand-rolled regex) and fails when any of them
- * disagree, when a `?v=` in `ui/**` or either `index.html` names anything but
- * the current cache-buster, or when `VERSION` falls behind it.
+ * disagree, when a `?v=` in `ui/**`, `ide/**`, `tests/js/**`, `docs/index.html`
+ * or either `index.html` names anything but the current cache-buster, or when
+ * `VERSION` falls behind it.
  *
  * Exits 0 on success, 1 on any failure.
  */
@@ -162,7 +163,10 @@ ok($otherPages >= 1,
 // `ide/` is its own page with its own cache-buster, and it was the place this
 // test could not see: the studio opened `ide/index.php?v=475` while the IDE's
 // own CSS and modules still said 474, so a browser kept yesterday's editor.
-$assets = array($root . '/index.html');
+$assets = array($root . '/index.html', $root . '/docs/index.html');
+foreach (glob($root . '/tests/js/*.mjs') ?: array() as $path) {
+    $assets[] = $path;
+}
 foreach (array('ui', 'ide') as $tree) {
     $dir = $root . '/' . $tree;
     if (!is_dir($dir)) {
@@ -206,7 +210,7 @@ ok($seen > 100,
     $pass, $fail, $errors);
 
 ok(empty($stale),
-    'every ?v= in ui/** and index.html names APP_VERSION ' . $app . ': ' . implode('; ', $stale),
+    'every ?v= in ui/**, ide/**, tests/js/**, docs/index.html and index.html names APP_VERSION ' . $app . ': ' . implode('; ', $stale),
     $pass, $fail, $errors);
 
 // ------------------------------------------------------------------ the control

@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { store } from './store.js?v=512';
-import { persistence } from './persistence.js?v=512';
-import { api } from './api.js?v=512';
-import { esc, escAttr } from './utils.js?v=512';
-import { renderMarkdown } from './markdown.js?v=512';
-import { sandboxRootFor } from './agentConfig.js?v=512';
+import { store } from './store.js?v=515';
+import { persistence } from './persistence.js?v=515';
+import { api } from './api.js?v=515';
+import { esc, escAttr } from './utils.js?v=515';
+import { renderMarkdown } from './markdown.js?v=515';
+import { sandboxRootFor } from './agentConfig.js?v=515';
 
 const TEXT_EXT = new Set([
   'txt', 'md', 'markdown', 'html', 'htm', 'css', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx',

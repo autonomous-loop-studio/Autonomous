@@ -15,6 +15,37 @@ usual file deploy.
 reads and compares alongside that cache-buster â€” see the first entry below.
 
 ---
+## 📺 v515 — The show-or-read rule reaches every prompt mode
+
+*The display tools were advertised correctly and never chosen. The `tools` array the app sent carried `show_url` in every request (`storage/sent.json`, 53 schemas, `tool_choice: auto`), but the rule that tells a model WHEN to pick it lived only in the classic full template. The compact prompt — the app's default — and native-API mode (schemas plus a short note) both dropped it, so a model holding `show_url` and `fetch_url` read the note's "use fetch_url when you need the page" and picked `fetch_url`, which is what the learn log shows: 27 `fetch_url` calls and no `show_*` call at all.*
+
+*`showOrReadBlock()` now runs in all three prompt modes, so `WHICH TOOL — show or read?` plus the one-line mapping (`a web page -> show_url`, `a file -> show_file`, a command -> `show_command`, a search -> `show_find`) reaches the model whatever shape it is taught. The block is empty when no display tool is ticked, so an agent without them pays nothing.*
+
+*Tests pin the routing block and its `show_url` line in the compact prompt and in native-API mode, and pin that native-API stays free of it when no display tool is enabled. Version bumped to 515 — `VERSION` and `APP_VERSION` agree, and every `?v=` in the app, IDE, tests and docs names 515.*
+
+*Full suite green: JS 49 files / 1,846 assertions, PHP 41 files (5 skipped), version 16/16, docs 14/14.*
+
+---
+## 🧰 v514 — Every agent sees its full ticked tool list
+
+* `toolsForAgent()` no longer applies a Core preset: the boxes ticked in the agent panel are the whole list the model is offered. `show_file`, `show_command`, `show_find` and `show_url` stay in it whenever they are ticked; only the Config deny list removes a ticked tool. Browser tools still follow the Browser lab, and training still narrows the set to the steps it grades.
+* The "Tool set" selector is gone from the agent panel, and a stale `toolPreset` is removed when an agent is saved.
+* Tests pin the full ticked list, all four `show_*` tools and the compact prompt's display rule, and prove a stored `core` preset no longer narrows anything.
+* Version bumped to 514 — `VERSION` and `APP_VERSION` agree, every `?v=` in the app, IDE, tests and docs names 514, both `index.html` files carry `data-build="514"` and show v514.
+* Full suite green: JS 49 files / 1,841 assertions, PHP 41 files (5 skipped), version 16/16, docs 14/14.
+
+---
+## 🧱 v513 — Measured harness, shared model profiles, blind drills, budgeted pacer
+
+* `storage/learn/events.jsonl` records one row per model call, tool call and turn. `tools/harness-report.php` names the top failure class and requests per turn. The `api/learn` route handler is covered by a test.
+* `settings.modelProfiles` keys capability facts, per-dialect counts and accepted-call examples by `family::model::schemaHash`. Two agents on one model share it. Native is a two-strike capability: one schema refusal keeps native on, and a success before the second refusal resets it. A changed tool set starts a fresh profile.
+* The `blind` drill has 10 outcome-only steps, no exact calls and no forced choice. `drill-run.mjs --summary` and `tools/eval-run.mjs` write before/after scorecards under `storage/evals/`.
+* The compact tool prompt is the default. New agents start on the 12-tool Core preset; existing agents keep Full. Measured in JSON mode: 12,227 characters before, 9,183 with all 48 tools and 3,578 with Core. The compact Core native prompt is 2,086 characters.
+* The pacer now caps tokens per minute, requests per day and tokens per day per key. It keeps a 20% reserve for retries and counts stream usage, including a stream that fails after spending tokens. Daily caps apply even when minute pacing is off.
+* Version bumped to 513 — `VERSION` and `APP_VERSION` agree, every `?v=` in the app, IDE, tests and docs names 513, both `index.html` files carry `data-build="513"` and show v513, and `ide/` imports use 513.
+* Full suite green: JS 49 files / 1,828 assertions, PHP 41 files (5 skipped). No model request or drill was run, so no blind pass-rate is claimed.
+
+---
 ## 🧱 v512 — Sandbox training folders, .gitignore hardening, and the Linux parity pass
 
 * `sandbox/training/` and `sandbox/training-runs/` are tracked as empty folders (`.gitkeep`) with their contents ignored; the root `training/` and `training-runs/` rules are anchored so they no longer match the sandbox subdirs.

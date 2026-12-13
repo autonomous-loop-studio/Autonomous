@@ -92,7 +92,8 @@ const {
   trainingBlockFor, drillVerdict, drillVerdictText, trainingFileFor,
   trainingTasksFor, drillFailureNotice,
 } = await import(`./ui/js/training.js?v=${version}`);
-const { TOOL_REGISTRY, toolInstructions, runTool, bindSandboxNow, aliasToolArgs } = await import(`./ui/js/tools.js?v=${version}`);
+const { TOOL_REGISTRY, runTool, bindSandboxNow, aliasToolArgs } = await import(`./ui/js/tools.js?v=${version}`);
+const { buildToolInstructions } = await import(`./ui/js/toolManifest.js?v=${version}`);
 const { nativeToolDefs } = await import(`./ui/js/nativeTools.js?v=${version}`);
 const { sandboxRootFor } = await import(`./ui/js/agentConfig.js?v=${version}`);
 const { api } = await import(`./ui/js/api.js?v=${version}`);
@@ -194,7 +195,7 @@ const agent = { id: String(flag('agent', 'drill_runner')), name: String(flag('ag
 // answers an unknown difficulty with the Hard table, so a typo would otherwise
 // run a 17-step drill and report it as the one that was asked for.
 const mode = String(flag('mode', 'ide')).trim().toLowerCase() || 'ide';
-const MODES = ['easy', 'hard', 'advanced', 'frontier', 'browser', 'ide', 'custom'];
+const MODES = ['easy', 'blind', 'hard', 'advanced', 'frontier', 'browser', 'ide', 'custom'];
 if (!MODES.includes(mode)) die(`--mode ${mode} is not a drill — one of ${MODES.join(', ')}`);
 
 // --- the app's own config (no secret is ever printed) -----------------------
@@ -277,7 +278,9 @@ function beginPass(n) {
   file = trainingFileFor(agent, mode, n);
   systemPrompt = [
     trainingBlockFor(agent),
-    toolInstructions(toolNames, ROOT, 'native-api'),
+    // The app's own prompt builder, so a drill measures the compact prompt the
+    // operator actually runs (and any exemplars), not a second copy of it.
+    buildToolInstructions(toolNames, ROOT, 'native-api'),
   ].filter(Boolean).join('\n\n');
   if (usesFile && !systemPrompt.includes(file)) {
     die(`the prompt block does not name ${file} — is the drill armed in ui/js/training.js?`);
@@ -337,6 +340,13 @@ if (!/chat\/completions|localhost|127\.0\.0\.1/i.test(endpoint) && !/^https:/i.t
 
 const transcriptPath = String(flag('out', '')).trim()
   || `storage/drills/${new Date().toISOString().replace(/[:.]/g, '-')}-${agent.id}.log`;
+// A machine-readable result for the eval runner. Optional, and written even
+// when the pass fails: a scorecard of only the good runs measures nothing.
+const summaryPath = String(flag('summary', '')).trim();
+const startedMs = Date.now();
+let requests = 0;
+let promptTokens = 0;
+let completionTokens = 0;
 const transcriptOff = has('no-transcript');
 let transcript = '';
 // The transcript is not allowed to become the reason a run dies: a loop that
@@ -600,6 +610,10 @@ for (;;) {
       : `request failed: ${e.message}`);
   }
   const body = await res.json().catch(() => null);
+  requests++;
+  const seenUsage = body && body.usage ? body.usage : {};
+  promptTokens += Number(seenUsage.prompt_tokens || 0);
+  completionTokens += Number(seenUsage.completion_tokens || 0);
   if (!res.ok) {
     // A provider's error text can quote the key back, so only the status and
     // the error type are repeated here.
@@ -694,5 +708,30 @@ if (!verdict.complete) say(`unfinished at step ${verdict.step + 1}`);
 say(`calls recorded: ${calls.length} \u00b7 files ${keep || mode !== 'ide' ? 'kept' : 'removed'}`);
 if (!transcriptOff) say(`transcript: ${transcriptPath}`);
 const reached = target ? verdict.cleanPasses >= target : (verdict.complete && verdict.clean);
+if (summaryPath) {
+  try {
+    mkdirSync(dirname(summaryPath), { recursive: true });
+    writeFileSync(summaryPath, JSON.stringify({
+      mode, model, endpoint, agent: agent.id,
+      startedAt: new Date(startedMs).toISOString(),
+      durationMs: Date.now() - startedMs,
+      passed: !!reached,
+      requests, promptTokens, completionTokens,
+      calls: calls.length,
+      turns,
+      passes: verdict.passes,
+      cleanPasses: verdict.cleanPasses,
+      complete: !!verdict.complete,
+      clean: !!verdict.clean,
+      step: verdict.step,
+      failures: verdict.failures,
+      offStep: verdict.offStep || 0,
+      stopReason,
+      transcript: transcriptOff ? '' : transcriptPath,
+      passResults,
+    }, null, 2));
+  } catch { /* a lost scorecard must not fail the run */ }
+}
 process.exit(reached ? 0 : 1);
+
 

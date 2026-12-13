@@ -23,10 +23,10 @@
 // Metrics start at zero on an install that has never recorded a call, so a new
 // clock reads "no usage yet" until the agent actually calls.
 
-import { store } from './store.js?v=512';
-import { usageFor, limitsFor } from './rateGovernor.js?v=512';
-import { settingFor, contextLimitForAgent } from './agentConfig.js?v=512';
-import { contextLimitFor } from './harness.js?v=512';
+import { store } from './store.js?v=515';
+import { usageFor, limitsFor } from './rateGovernor.js?v=515';
+import { settingFor, contextLimitForAgent } from './agentConfig.js?v=515';
+import { contextLimitFor } from './harness.js?v=515';
 
 export { contextLimitFor };
 

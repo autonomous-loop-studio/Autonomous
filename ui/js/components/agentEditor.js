@@ -7,18 +7,19 @@
 // AGENTEDITOR.JS — Agent CRUD modal
 // ============================================
 
-import { store } from '../store.js?v=512';
-import { persistence } from '../persistence.js?v=512';
-import { esc, uuid, makeAgentCode, agentCode, asText, agentToolState } from '../utils.js?v=512';
-import { parseCurl, bearerFromHeaders, parseJsonLenient } from '../curlParser.js?v=512';
-import { parseSnippet, snippetKind } from '../snippetParser.js?v=512';
-import { TOOL_REGISTRY, defaultTools, sandboxBindingReport, bindSandboxNow, DISPLAY_TOOLS } from '../tools.js?v=512';
-import { sandboxRootFor } from '../agentConfig.js?v=512';
-import { learnedDialect, forgetDialect, memoProvenance, protocolLabel, detectFamily } from '../harness.js?v=512';
-import { nativeToolDefs, nativeToolChoice } from '../nativeTools.js?v=512';
-import { audio } from '../audio.js?v=512';
-import { api } from '../api.js?v=512';
-import * as memory from '../memory.js?v=512';
+import { store } from '../store.js?v=515';
+import { persistence } from '../persistence.js?v=515';
+import { esc, uuid, makeAgentCode, agentCode, asText, agentToolState } from '../utils.js?v=515';
+import { parseCurl, bearerFromHeaders, parseJsonLenient } from '../curlParser.js?v=515';
+import { parseSnippet, snippetKind } from '../snippetParser.js?v=515';
+import { TOOL_REGISTRY, defaultTools, sandboxBindingReport, bindSandboxNow, DISPLAY_TOOLS } from '../tools.js?v=515';
+import { sandboxRootFor } from '../agentConfig.js?v=515';
+import { learnedDialect, forgetDialect, memoProvenance, protocolLabel, detectFamily } from '../harness.js?v=515';
+import { describeModel, forgetModelProfiles } from '../modelProfile.js?v=515';
+import { nativeToolDefs, nativeToolChoice } from '../nativeTools.js?v=515';
+import { audio } from '../audio.js?v=515';
+import { api } from '../api.js?v=515';
+import * as memory from '../memory.js?v=515';
 
 /** Toast wording per recognized snippet language. */
 const KIND_LABEL = { curl: 'Curl', python: 'Python', node: 'Node', sdk: 'SDK', json: 'JSON API' };
@@ -290,7 +291,7 @@ export class AgentEditor {
           <div class="form-group">
             <label class="form-label">Learned tool syntax <span class="form-hint-inline">this agent's dialect memo</span></label>
             <div class="form-hint" id="agentDialectHint">What this agent has learned for its saved provider and model.</div>
-            ${agent ? '<div style="margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" id="agentForgetDialect">Forget learned dialect</button></div>' : ''}
+            ${agent ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" id="agentForgetProfile">Forget model profile</button><button type="button" class="btn btn-ghost btn-sm" id="agentForgetDialect">Forget legacy dialect</button></div>' : ''}
           </div>
           <div class="form-group">
             <label class="form-label">Color</label>
@@ -300,6 +301,7 @@ export class AgentEditor {
           </div>
           <div class="form-group">
             <label class="form-label">Tools <span class="form-hint-inline">the model may call these by replying with JSON</span></label>
+            <div class="form-hint" style="margin-bottom:6px;">This agent sees the tools ticked below, plus the memory tools. Browser tools are added while the Browser lab is on.</div>
             <div class="tool-picker" id="agentTools">${this._toolPicker(agent)}</div>
             <div class="tool-actions" style="margin-top:8px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
               <label class="tool-option" style="font-size:11px; margin:0; display:flex; align-items:center; gap:6px;">
@@ -440,6 +442,7 @@ export class AgentEditor {
     // Drop this agent's learned tool syntax. Immediate, not a form field: the
     // memo lives in settings, not in the agent record the Save button writes.
     document.getElementById('agentForgetDialect')?.addEventListener('click', () => this._forgetDialect(agent));
+    document.getElementById('agentForgetProfile')?.addEventListener('click', () => this._forgetProfile(agent));
 
     // Memory panel: show/hide, and re-render on every change.
     const memToggle = document.getElementById('agentMemory');
@@ -920,22 +923,55 @@ export class AgentEditor {
       return;
     }
     const memo = learnedDialect(agent.provider, agent.model, agent.id);
+    const family = detectFamily({ provider: agent.provider, endpoint: agent.endpoint, model: agent.model });
+    const profile = describeModel(family, agent.model);
+    const profileLine = `Shared model profile (${family} · ${agent.model || 'no model'}): ${profile}. `
+      + 'Two agents on one model share it. Each tool set keeps its own record, so changing the tools starts a fresh one. ';
     if ((store.get('settings') || {}).toolDialectMemo === false) {
-      el.textContent = 'The dialect memo is switched off in Config → Harness / Dialect, so this agent is not using a stored memo right now. '
-        + 'Any entry it learned earlier is still stored and can be forgotten here.';
+      el.textContent = profileLine
+        + 'The legacy dialect memo is switched off in Config → Harness / Dialect; the shared profile above is still in use.';
       return;
     }
     const provenance = memo ? memoProvenance(agent.provider, agent.model, agent.id) : '';
-    el.textContent = memo
-      ? `This agent remembers "${protocolLabel(memo)}" for ${agent.model}. `
+    el.textContent = profileLine + (memo
+      ? `Legacy memo: "${protocolLabel(memo)}" for ${agent.model}. `
         + (provenance === 'agent'
           ? 'This agent earned it itself — the memo is filed under its id, so provider/model renames do not move it.'
           : 'Inherited from the shared provider slot — this agent has no memo of its own yet; another agent on this model earned it.')
         + ' Forgetting it makes the next turn start from the provider heuristic, so the agent has to earn a memo again. You will be asked to confirm first.'
-      : 'Nothing learned for this agent and model yet. It starts from the provider heuristic and remembers a dialect only after a turn whose calls all ran.';
+      : 'No legacy memo for this agent and model.');
   }
 
   /** Ask first, then drop the memo this agent earned; Cancel leaves it untouched. */
+  /** Forget the shared per-model profile used by this agent's tool set. */
+  _forgetProfile(agent) {
+    if (!agent) return;
+    const family = detectFamily({ provider: agent.provider, endpoint: agent.endpoint, model: agent.model });
+    const before = describeModel(family, agent.model);
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `<div class="modal" role="alertdialog" aria-modal="true" aria-label="Forget model profile">
+      <div class="modal-header"><span class="modal-title">Forget model profile?</span></div>
+      <div class="modal-body"><div class="form-hint">Are you sure you want to forget the shared profile for ${family} · ${agent.model || 'no model'}? It holds: ${before}. Every tool set for this model starts cold. This cannot be undone.</div></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="forgetProfileCancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="forgetProfileYes">Yes, forget it</button>
+      </div>
+    </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector('#forgetProfileCancel').addEventListener('click', close);
+    overlay.querySelector('#forgetProfileYes').addEventListener('click', () => {
+      const removed = forgetModelProfiles(family, agent.model);
+      close();
+      this._paintDialectHint(agent);
+      store.emit('toast', removed
+        ? { message: `Forgot ${removed} shared ${family} · ${agent.model} profile${removed === 1 ? '' : 's'}`, type: 'success' }
+        : { message: 'That model has no profile yet', type: 'info' });
+    });
+  }
+
   _forgetDialect(agent) {
     if (!agent) return;
     const memo = learnedDialect(agent.provider, agent.model, agent.id);
@@ -1169,6 +1205,8 @@ export class AgentEditor {
         if (contextWindow > 0) overrides.contextWindow = contextWindow;
         else delete overrides.contextWindow;
         agents[idx] = { ...agents[idx], code: agentCode(agents[idx]), name, role, provider, model, color, systemPrompt, temperature, maxTokens, overrides, active, endpoint, keyOverride, curlTemplate, curlTemplateAuto, tools, autoDetectTools, memory: memoryOn, voice, pitch, label, alwaysOn, alwaysOnGoal };
+        // The Core preset is gone: the ticked list is the whole tool set now.
+        delete agents[idx].toolPreset;
       }
       store.emit('toast', { message: 'Agent updated', type: 'success' });
     } else {

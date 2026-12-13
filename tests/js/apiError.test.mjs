@@ -7,7 +7,10 @@
 // recognise the failure rather than read a status body. Both the Config status
 // line and the Permissions hint use this one predicate; these cases pin it.
 
-import { isNoTokenError } from '../../ui/js/apiError.js?v=428';
+import { readFileSync } from 'node:fs';
+const appVersion = (readFileSync(new URL('../../ui/js/store.js', import.meta.url), 'utf8')
+  .match(/APP_VERSION\s*=\s*(\d+)/) || [])[1] || '';
+const { isNoTokenError } = await import(`../../ui/js/apiError.js?v=${appVersion}`);
 
 let pass = 0;
 let fail = 0;

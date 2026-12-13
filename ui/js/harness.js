@@ -27,9 +27,10 @@ import {
   TOOL_PATTERNS,
   CONTEXT_LIMITS,
   DEFAULT_RPM,
-} from './harness.data.js?v=512';
-import { store } from './store.js?v=512';
-import { persistence } from './persistence.js?v=512';
+} from './harness.data.js?v=515';
+import { store } from './store.js?v=515';
+import { persistence } from './persistence.js?v=515';
+import { preferredDialectFor, migrateLegacyDialect } from './modelProfile.js?v=515';
 
 export { API_FAMILIES };
 
@@ -245,26 +246,33 @@ export function autoProtocol(provider, model, familyId) {
  *   for most agents and would miss provider-level paths (e.g. an Ollama host
  *   configured on a custom provider row).
  */
-export function toolProtocolFor(agent, provider, resolvedEndpoint) {
+export function toolProtocolFor(agent, provider, resolvedEndpoint, schemaHash = '') {
   const chosen = String(agent?.toolProtocol || '').trim().toLowerCase();
   if (chosen && chosen !== 'auto' && BY_ID.has(chosen)) return chosen;
   const endpoint = resolvedEndpoint || agent?.endpoint || '';
+  const providerId = provider || agent?.provider;
   const family = detectFamily({
-    provider: provider || agent?.provider, endpoint, model: agent?.model,
+    provider: providerId, endpoint, model: agent?.model,
   });
   // The API family already implies the dialect for Claude: a stale memo from
   // another shape (e.g. the same model id via an OpenAI-compatible relay)
   // must not override it.
   if (family === 'anthropic') return 'anthropic';
-  // Learned dialect: a choice whose calls actually EXECUTED ok on a previous
-  // turn for this exact AGENT wins over the heuristic. The memo is per agent
-  // (see dialectMemoKey): two agents on the same provider+model do not share
-  // one, because the tool set and prompt that made a syntax work are theirs.
-  // Feature-gated, and skipped when the operator has pinned one above.
-  const memo = learnedDialect(provider || agent?.provider, agent?.model, agent?.id);
+  // The model profile is the shared record: same API family, same model, same
+  // tool set. It beats the old per-agent memo because two agents on one model
+  // are the same problem, not two. The old map is migrated once, on first use.
+  if (schemaHash) {
+    migrateLegacyDialect(family, agent?.model, schemaHash, providerId, agent?.id);
+    const fromProfile = preferredDialectFor(family, agent?.model, schemaHash);
+    if (fromProfile && BY_ID.has(fromProfile)) { bumpTelemetry('memoHits'); return fromProfile; }
+  }
+  // Legacy memo, kept for callers that have no tool set in hand (the server's
+  // own description path, older exports, and the tests). It is no longer the
+  // first choice for a live turn.
+  const memo = learnedDialect(providerId, agent?.model, agent?.id);
   if (memo && BY_ID.has(memo)) { bumpTelemetry('memoHits'); return memo; }
   bumpTelemetry('memoMisses');
-  return autoProtocol(provider || agent?.provider, agent?.model, family);
+  return autoProtocol(providerId, agent?.model, family);
 }
 
 // --- Learned tool dialect (Config → Harness / Dialect) ---

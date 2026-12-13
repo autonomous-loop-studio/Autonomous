@@ -14,6 +14,7 @@
 import {
   planSlot, releaseSlot, acquire, note429, usageFor, bucketKey,
 } from '../../ui/js/rateGovernor.js';
+import { store } from '../../ui/js/store.js?v=515';
 
 let pass = 0, fail = 0;
 const errors = [];
@@ -106,6 +107,24 @@ const res = await acquire({ endpoint: ENDPOINT, api_key: oKey }, {});
 eq(res.overBudget, true, 'a queue longer than the cap goes anyway');
 eq(res.waitedMs, 0, 'and it does not wait for it');
 eq(usageFor(ENDPOINT, oKey).used, 21, 'the early call is counted at the time it really went out');
+
+// --- a small daily cap still lets the first call out, and keeps a retry ----
+const savedSettings = { ...(store.get('settings') || {}) };
+store.set('settings', { ...savedSettings, rateDailyRequests: 1, rateDailyTokens: 0 });
+const capKey = 'cap-one-key';
+const capRes = await acquire({ endpoint: ENDPOINT, api_key: capKey }, {});
+eq(capRes.budgetKey, bucketKey(ENDPOINT, capKey), 'the daily budget is keyed by key, not by agent');
+eq(usageFor(ENDPOINT, capKey).dayRequests, 1, 'a cap of one lets the first call out');
+store.set('settings', { ...savedSettings, rateDailyRequests: 10, rateDailyTokens: 0 });
+const reserveKey = 'reserve-key';
+for (let i = 0; i < 8; i++) await acquire({ endpoint: ENDPOINT, api_key: reserveKey }, {});
+let refused = null;
+try { await acquire({ endpoint: ENDPOINT, api_key: reserveKey }, {}); } catch (e) { refused = e; }
+ok(refused && refused.code === 'daily_budget', 'ordinary calls stop at 80% of a daily cap');
+const retryRes = await acquire({ endpoint: ENDPOINT, api_key: reserveKey }, { retry: true });
+ok(!!retryRes, 'a retry may spend the reserved fifth');
+eq(usageFor(ENDPOINT, reserveKey).dayRequests, 9, 'the retry is counted exactly once');
+store.set('settings', savedSettings);
 
 console.log('-'.repeat(60));
 console.log(`${pass} passed, ${fail} failed`);

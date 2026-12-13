@@ -32,15 +32,36 @@
 // a stale bucket throttles calls that would succeed, a fresh one merely risks
 // a 429 the retry path already handles.
 
-import { store } from './store.js?v=512';
-import { TRAINING_THROTTLE, trainingThrottleEnabled } from './training.js?v=512';
-import { settingFor, hasRateLock, overridesOf } from './agentConfig.js?v=512';
-import { defaultRpmFor } from './harness.js?v=512';
+import { store } from './store.js?v=515';
+import { persistence } from './persistence.js?v=515';
+import { TRAINING_THROTTLE, trainingThrottleEnabled } from './training.js?v=515';
+import { settingFor, hasRateLock, overridesOf } from './agentConfig.js?v=515';
+import { defaultRpmFor } from './harness.js?v=515';
 
 /** Sliding window length. Per-minute limits are the common shape. */
 const WINDOW_MS = 60000;
 /** Small spacing so a freed slot is actually free when we use it. */
 const SLOT_BUFFER_MS = 250;
+/** A day is a UTC day: the provider's quota boundary is not our local clock. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Requests per minute the operator set, or 0 for no token pacing. */
+export function governorTpm() {
+  const n = parseInt(settings().rateLimitTpm, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 10000000) : 0;
+}
+
+/** Requests per day per key, or 0 for no daily cap. */
+export function governorDailyRequests() {
+  const n = parseInt(settings().rateDailyRequests, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 1000000) : 0;
+}
+
+/** Tokens per day per key, or 0 for no daily cap. */
+export function governorDailyTokens() {
+  const n = parseInt(settings().rateDailyTokens, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 1000000000) : 0;
+}
 
 const buckets = new Map();
 
@@ -157,6 +178,9 @@ function rateConf(spec) {
       maxWait: governorMaxWaitMs(),
       stealth: governorStealth(),
       own: false,
+      tpm: governorTpm(),
+      dailyRequests: governorDailyRequests(),
+      dailyTokens: governorDailyTokens(),
     };
   }
   const o = overridesOf(agent);
@@ -178,6 +202,9 @@ function rateConf(spec) {
     maxWait: settingFor(agent, 'rateMaxWaitMs'),
     stealth: settingFor(agent, 'rateStealth') !== false,
     own: hasRateLock(agent),
+    tpm: governorTpm(),
+    dailyRequests: governorDailyRequests(),
+    dailyTokens: governorDailyTokens(),
   };
 }
 
@@ -206,10 +233,104 @@ export function shortBucket(key) {
 function bucketFor(key) {
   let b = buckets.get(key);
   if (!b) {
-    b = { times: [], notBefore: 0, waiting: 0, rpm: 0 };
+    b = { times: [], tokens: [], notBefore: 0, waiting: 0, rpm: 0 };
     buckets.set(key, b);
   }
   return b;
+}
+
+// --- daily budgets (persisted, per bucket) --------------------------------
+//
+// Free tiers cap requests AND tokens per day, not only per minute. The caps
+// live in settings so a reload does not forget how much of the day is gone.
+// A normal call may use 80% of the cap; the last 20% is reserved for retries,
+// because a retry refused at the cap wastes the work that needed it.
+function utcDay(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function budgetRow(key, now = Date.now()) {
+  const s = settings();
+  const all = { ...(s.rateBudgets || {}) };
+  const day = utcDay(now);
+  let row = all[key];
+  if (!row || row.day !== day) row = { day, requests: 0, tokens: 0 };
+  all[key] = row;
+  return { row, all };
+}
+
+function commitBudget(all) {
+  const s = settings();
+  store.set('settings', { ...s, rateBudgets: all });
+  try { persistence.set('settings', store.get('settings')); } catch { /* best effort */ }
+}
+
+function budgetRefusal(key, cap, kind, now) {
+  const err = new Error(
+    `Daily ${kind} budget reached for ${shortBucket(key)} (${cap}). `
+    + 'Raise it in Config → Rate limit, or wait until the UTC day rolls over.'
+  );
+  err.code = 'daily_budget';
+  err.retryable = false;   // waiting and asking again today cannot help
+  err.retryAt = (Math.floor(now / DAY_MS) + 1) * DAY_MS;
+  return err;
+}
+
+/**
+ * Check and count one granted call. Throws when the day's budget is spent.
+ * `retry` calls may use the reserved fifth; ordinary calls may not.
+ */
+function takeBudget(key, conf, opts = {}) {
+  const reqCap = Number(conf.dailyRequests) || 0;
+  const tokCap = Number(conf.dailyTokens) || 0;
+  if (!reqCap && !tokCap) return;
+  const now = Date.now();
+  const { row, all } = budgetRow(key, now);
+  const retry = opts.retry === true;
+  // A reserve must never eat the whole cap. On a cap of 1-4 the nineteenth
+  // percent rounds to one, and the first ordinary call was refused.
+  const reserve = cap => (cap > 4 ? Math.max(1, Math.floor(cap * 0.2)) : 0);
+  const reqReserve = reqCap ? reserve(reqCap) : 0;
+  const tokReserve = tokCap ? reserve(tokCap) : 0;
+  if (reqCap && row.requests >= (retry ? reqCap : reqCap - reqReserve)) {
+    throw budgetRefusal(key, reqCap, 'request', now);
+  }
+  if (tokCap && row.tokens >= (retry ? tokCap : tokCap - tokReserve)) {
+    throw budgetRefusal(key, tokCap, 'token', now);
+  }
+  row.requests += 1;
+  commitBudget(all);
+}
+
+/** Record actual usage after a call. Tokens feed both the minute and day caps. */
+export function noteUsage(key, tokens, now = Date.now()) {
+  const n = Math.max(0, Math.floor(Number(tokens) || 0));
+  if (!key || !n) return;
+  const b = bucketFor(key);
+  b.tokens = Array.isArray(b.tokens) ? b.tokens : [];
+  b.tokens.push([now, n]);
+  while (b.tokens.length && b.tokens[0][0] <= now - WINDOW_MS) b.tokens.shift();
+  // The token window is in memory; only a daily token cap needs a write. This
+  // used to persist a row for every key on every call even with caps off.
+  if (!(Number(settings().rateDailyTokens) > 0)) return;
+  const { row, all } = budgetRow(key, now);
+  row.tokens += n;
+  commitBudget(all);
+}
+
+/** Wait needed before `estimate` tokens fit the per-minute window, or 0. */
+function tpmWaitMs(key, tpm, estimate, now) {
+  if (!tpm || !estimate) return 0;
+  const b = bucketFor(key);
+  b.tokens = Array.isArray(b.tokens) ? b.tokens : [];
+  while (b.tokens.length && b.tokens[0][0] <= now - WINDOW_MS) b.tokens.shift();
+  let sum = b.tokens.reduce((n, pair) => n + pair[1], 0);
+  if (sum + estimate <= tpm) return 0;
+  for (const [at, n] of b.tokens) {
+    sum -= n;
+    if (sum + estimate <= tpm) return Math.max(0, at + WINDOW_MS - now);
+  }
+  return WINDOW_MS;
 }
 
 function prune(b, now) {
@@ -320,7 +441,21 @@ function sleep(ms, signal) {
 export async function acquire(spec, opts = {}) {
   const conf = rateConf(spec);
   const key = bucketForSpec(spec);
-  if (!conf.enabled) return { key, waitedMs: 0, overBudget: false };
+  // The daily and token budgets belong to the KEY, not to one agent's rate
+  // lock: four agents on one free key must not each get the whole day.
+  const budgetKey = bucketKey(spec?.endpoint, spec?.api_key);
+  // Budgets are checked even when minute pacing is off: the daily cap is a
+  // hard spend limit, not a pacing preference.
+  takeBudget(budgetKey, conf, opts);
+  if (!conf.enabled) return { key, budgetKey, waitedMs: 0, overBudget: false };
+
+  // Tokens per minute is also per key, so a stream and a one-shot on the same
+  // key see one window.
+  const tpmWait = tpmWaitMs(budgetKey, conf.tpm, Number(spec?.estimated_tokens) || 0, Date.now());
+  if (tpmWait > 0) {
+    try { await sleep(Math.min(tpmWait, conf.maxWait), opts.signal); }
+    catch (err) { throw err; }
+  }
 
   const now = Date.now();
   const plan = planSlot(key, conf.rpm, now);
@@ -340,10 +475,10 @@ export async function acquire(spec, opts = {}) {
         });
       } catch { /* no store */ }
     }
-    return { key, waitedMs: 0, overBudget: true };
+    return { key, budgetKey, waitedMs: 0, overBudget: true };
   }
 
-  if (plan.waitMs <= 0) return { key, waitedMs: 0, overBudget: false };
+  if (plan.waitMs <= 0) return { key, budgetKey, waitedMs: 0, overBudget: false };
 
   const b = bucketFor(key);
   b.waiting += 1;
@@ -386,7 +521,7 @@ export async function acquire(spec, opts = {}) {
       });
     } catch { /* no store */ }
   }
-  return { key, waitedMs: waited, overBudget: waited < plan.waitMs };
+  return { key, budgetKey, waitedMs: waited, overBudget: waited < plan.waitMs };
 }
 
 /**
@@ -417,11 +552,25 @@ export function usageFor(endpoint, apiKey, agentId = null) {
   const spec = { endpoint, api_key: apiKey, agent_id: agentId };
   const conf = rateConf(spec);
   const key = bucketForSpec(spec);
+  const budgetKey = bucketKey(endpoint, apiKey);
+  const day = budgetRow(budgetKey, Date.now()).row;
   const b = buckets.get(key);
-  if (!b) return { key, used: 0, rpm: conf.rpm, waiting: 0 };
+  if (!b) {
+    return {
+      key, used: 0, rpm: conf.rpm, waiting: 0,
+      dayRequests: day.requests, dailyRequests: conf.dailyRequests || 0,
+      dayTokens: day.tokens, dailyTokens: conf.dailyTokens || 0,
+      tpm: conf.tpm || 0,
+    };
+  }
   const now = Date.now();
   prune(b, now);
-  return { key, used: upper(b.times, now), rpm: conf.rpm, waiting: b.waiting };
+  return {
+    key, used: upper(b.times, now), rpm: conf.rpm, waiting: b.waiting,
+    dayRequests: day.requests, dailyRequests: conf.dailyRequests || 0,
+    dayTokens: day.tokens, dailyTokens: conf.dailyTokens || 0,
+    tpm: conf.tpm || 0,
+  };
 }
 
 /**

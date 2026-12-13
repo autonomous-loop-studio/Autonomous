@@ -31,12 +31,12 @@
 //
 // Nothing here runs arbitrary code or shells out.
 
-import { store } from './store.js?v=512';
-import { isTrainingActive, scrubDrillArg, trainingDifficulty, trainingPassNow } from './training.js?v=512';
-import { asText, compactText, DISPLAY_TOOL_NAMES, MAX_DISPLAY_CHARS } from './utils.js?v=512';
-import { askApproval, sessionApproved, rememberApproval } from './approveDialog.js?v=512';
-import { settingFor } from './agentConfig.js?v=512';
-import { trace } from './trace.js?v=512';
+import { store } from './store.js?v=515';
+import { isTrainingActive, scrubDrillArg, trainingDifficulty, trainingPassNow } from './training.js?v=515';
+import { asText, compactText, DISPLAY_TOOL_NAMES, MAX_DISPLAY_CHARS } from './utils.js?v=515';
+import { askApproval, sessionApproved, rememberApproval } from './approveDialog.js?v=515';
+import { settingFor } from './agentConfig.js?v=515';
+import { trace } from './trace.js?v=515';
 
 const NOTES_KEY = 'router_notes';
 const CUSTOM_TOOL_NAME_RE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -2041,7 +2041,7 @@ function showOrReadBlock(displayNames) {
 }
 
 /** The system-prompt block that teaches a model the tool protocol. */
-export function toolInstructions(enabledTools, sandboxRoot, protocol = 'json') {
+export function toolInstructions(enabledTools, sandboxRoot, protocol = 'json', options = {}) {
   const names = enabledTools.filter(t => TOOL_REGISTRY[t]);
   if (!names.length) return '';
   const mode = ['json', 'anthropic', 'native', 'native-api', 'plain'].includes(protocol) ? protocol : 'json';
@@ -2435,6 +2435,18 @@ export function toolInstructions(enabledTools, sandboxRoot, protocol = 'json') {
   // not be taught a competing JSON/XML syntax. The notes above still matter
   // (argv arrays, exact edits, the sandbox root).
   if (mode === 'native-api') {
+    // The schemas already say what each tool does, so the text only needs the
+    // rules a schema cannot carry. Compact drops the tool-by-tool notes that
+    // repeat a description; the classic full template keeps them.
+    const nativeNotes = options && options.compact
+      ? notes.filter(n => /exec takes argv|There is NO shell|edit_file|apply_patch|END YOUR TURN|working in "/i.test(n))
+      : notes;
+    // Native mode supplies descriptions in the schemas, and a schema cannot
+    // say WHEN to pick one tool over a near neighbour. Without this block a
+    // model holding show_url and fetch_url reads "if you need the page, use
+    // fetch_url" and never picks the display tool, so the prompt must carry
+    // the show-or-read choice in every mode, not only the classic template.
+    const routing = showOrReadBlock(displayNames);
     return (
       '\n\nTOOL USE\n'
       + 'Tools are provided directly by the API. Call them through the native tool interface; '
@@ -2444,8 +2456,66 @@ export function toolInstructions(enabledTools, sandboxRoot, protocol = 'json') {
       + 'You may call several independent tools in one turn. Read each result before deciding '
       + 'what to do next, and do not call a tool that is not in the provided list.\n'
       + 'When no tool is needed, answer the user in plain prose.\n'
-      + (notes.length ? '\n' + notes.join('\n') : '')
+      + (routing ? '\n' + routing : '')
+      + (nativeNotes.length ? '\n' + nativeNotes.join('\n') : '')
     );
+  }
+
+  // --- Compact prompt (the default in the app; the classic full template is
+  //     still what a direct call gets, so the existing tests and any caller
+  //     that wants the long form keep it). One example per shape, one line per
+  //     tool, and only the notes that change behaviour. 48 per-tool examples
+  //     were ~12k characters and a small model copied the nearest one.
+  if (options && options.compact) {
+    const oneLine = s => String(s || '').replace(/\s+/g, ' ').trim();
+    const toolLines = ordered.map(t => {
+      const d = TOOL_REGISTRY[t] || {};
+      const arg = d.arg ? ` (${d.arg})` : '';
+      const desc = oneLine(d.describe || d.label || t);
+      return `- ${t}${arg}: ${desc.length > 150 ? desc.slice(0, 147) + '…' : desc}`;
+    }).join('\n');
+    const must = notes.filter(n => /exec takes argv|There is NO shell|edit_file|apply_patch|END YOUR TURN|working in "/i.test(n));
+    // Local, not the full-template constants below: this branch runs before
+    // their declarations, and reading them here would be a TDZ crash.
+    const compactRule = mode === 'anthropic'
+      ? 'one or more Claude-style XML calls, one invoke per line: <function_calls><invoke name="TOOL"><parameter name="KEY">VALUE</parameter></invoke></function_calls>. No fence or prose.'
+      : mode === 'native'
+        ? 'one or more native calls, one per line: <|tool_call|>{"tool":"TOOL","arg":...}<|/tool_call|>. No fence or prose.'
+        : 'one or more JSON objects, one per line: {"tool":"TOOL","arg":...}. No fence, no prose.';
+    const compactExample = mode === 'anthropic'
+      ? '<function_calls><invoke name="list_agents"></invoke></function_calls>'
+      : mode === 'native'
+        ? '<|tool_call|>{"tool":"list_agents"}<|/tool_call|>'
+        : '{"tool":"list_agents"}';
+    // Same reason as native-api: a list of names is not a routing rule, and
+    // the compact prompt is the app's default.
+    const routing = showOrReadBlock(displayNames);
+    const ex = (Array.isArray(options.exemplars) ? options.exemplars : [])
+      .filter(e => e && e.tool)
+      .map(e => {
+        const json = JSON.stringify({ tool: e.tool, arg: e.arg ?? {} });
+        if (mode === 'anthropic') {
+          const arg = e.arg && typeof e.arg === 'object' && !Array.isArray(e.arg) ? e.arg : { value: e.arg };
+          const params = Object.entries(arg).map(([k, v]) =>
+            `<parameter name="${k}">${typeof v === 'string' ? v : JSON.stringify(v)}</parameter>`).join('');
+          return `<function_calls><invoke name="${e.tool}">${params}</invoke></function_calls>`;
+        }
+        return mode === 'native' ? `<|tool_call|>${json}<|/tool_call|>` : json;
+      });
+    return '\n\nTOOL USE\n'
+      + 'Use the tools below. Your reply is EITHER normal prose OR tool calls, not both mixed.\n'
+      + 'SAYING you will use a tool is not using it: the call itself is the action.\n'
+      + 'Wrong: "I will use list_agents to see who is available."\n'
+      + 'Right: ' + compactExample + '\n'
+      + 'Never print an example call you do not mean to run: prose is scanned for calls.\n\n'
+      + 'Format: ' + compactRule + '\n\n'
+      + (ex.length ? 'Calls this model made that worked here (same tool set; copy the shape):\n  ' + ex.join('\n  ') + '\n\n' : '')
+      + routing
+      + 'Available tools:\n' + toolLines + '\n\n'
+      + (customHelp ? 'Custom tools:\n' + customHelp + '\n\n' : '')
+      + 'After a TOOL_RESULT, send the next call or answer in plain prose. '
+      + 'You get ' + MAX_TOOL_STEPS + ' tool calls per turn. Never invent a tool.\n'
+      + (must.length ? '\n' + must.join('\n') : '');
   }
 
   const rules = {
@@ -2599,6 +2669,10 @@ export function toolsForAgent(agent) {
     ? ticked.slice()
     : Array.from(new Set(ticked.concat(MEMORY_TOOL_NAMES)));
   if (agent.alwaysOn) out.push(...ALWAYS_ON_TOOLS);
+  // The ticked boxes are the whole list. A preset used to cut it to 12 tools,
+  // so an agent could have every box ticked and still lose show_find or
+  // show_url. Training and the Config deny list still narrow the set on their
+  // own (chat.js); those are policy, not prompt trimming.
   return Array.from(new Set(out)).filter(t => TOOL_REGISTRY[t]);
 }
 

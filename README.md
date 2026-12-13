@@ -396,13 +396,17 @@ The same checks ship as a script, so CI or an operator never has to paste them: 
 |---|---|---|
 | 🤖 | **Any model, any provider** | OpenAI, OpenRouter, NVIDIA NIM, Anthropic, Google, Groq, DeepSeek, xAI, Mistral, Cerebras, Together, Perplexity, Ollama, LM Studio, vLLM… |
 | 🧭 | **Auto-fitting harness** | Detects each provider's API shape *and* tool dialect, speaks it correctly, and reads the reply back — a runner's own `output` envelope included |
+| 📈 | **Measured harness** | `storage/learn/events.jsonl` records each model call, tool call and turn; `tools/harness-report.php` names the top failure class and requests per turn |
+| 🧬 | **Shared model profiles** | Native capability, per-shape counts and accepted calls keyed by `family::model::schemaHash`, so two agents on one model share what one learned |
+| 🎯 | **Blind drill + evals** | Ten outcome-only steps that name no tool and give no exact call; `tools/eval-run.mjs` writes clean pass rate, requests and tokens under `storage/evals/` |
+| ✂️ | **Compact tool prompt** | One line per tool and one example per shape, down from about 12k characters; the full template is still available when a caller asks for it |
 | 🧠 | **Brain Lab** | Every per-agent setting, locks, memory, files and custom tools in one rail |
 | 🧪 | **API Lab** | Paste a curl → get it in 10 languages → actually send it server-side |
 | 🔀 | **Routing chart** | Draw workflows: agents, loops, checkpoints, delays, parallel fan-out |
 | 🛠️ | **Real tools** | Files, shell, web, a code interpreter, git, editors, MCP — with timeouts that end the process instead of the turn, argv shapes models actually write, and approvals that resume the agent where it left off |
-| 📺 | **Show, don't paste** | `show_file` / `show_command` / `show_find` / `show_url` put the answer in the transcript and end the turn — 400k characters shown, none of it re-sent as prompt, and every failed call counted in the header instead of buried |
+| 📺 | **Show, don't paste** | `show_file` / `show_command` / `show_find` / `show_url` put the answer in the transcript and end the turn — 400k characters shown, none of it re-sent as prompt, and every failed call counted in the header instead of buried. Each agent is offered exactly the tools ticked in its own panel, and a **show or read?** routing rule teaches every prompt mode which of the two to pick |
 | 🚀 | **Background commands** | `exec_start` runs a server, watcher or anything that never exits and hands back a handle at once; `exec_poll` reads its output and says whether it is alive, `exec_kill` stops it |
-| ⏱️ | **Pacer / limiter** | Per-key rate limiting that knows each provider's free-tier ceiling, and gives a slot back when a call is cancelled or goes out early — a learned 429 reaches callers already queued |
+| ⏱️ | **Pacer / limiter** | Per-key rate limiting that knows each provider's free-tier ceiling, and gives a slot back when a call is cancelled or goes out early — a learned 429 reaches callers already queued. Also caps tokens per minute and requests/tokens per day, with a reserve for retries |
 | 📊 | **Metrics + 🔎 trace** | Uptime, requests, tokens, budgets, and a live run timeline |
 | 🗣️ | **Conversations, in words** | Every hop keeps its **text** — your prompt, the task a coordinator hands down, an agent-to-agent ask with its answer, the reply, and a question typed in the map's ASK box: a **Comms** tab beside the run trace, a per-agent **Talk / Runs** drawer (All / agent-to-agent) opened from either map, a failed ask that stays visible, and a beam you can hover to read *“A → B: …”*. |
 | 📣 | **One name, the whole roster** | `ask_agent` / `tell_agent` take `"ALL"` (or `everyone` / `everybody`, any case): ask each agent in turn with replies labelled by agent, or post one instruction to every mailbox — and an agent really called "All" keeps its name |
@@ -1939,17 +1943,11 @@ Failures come back as `{"error": "..."}` with HTTP 400 and a message meant for t
 
 **Newest first.** Each entry names what shipped in that release; everything older has been folded into the ✨ **What's inside** feature list and the 🔐 **Security** section above, where it stays as reference. The most recent release sits at the top.
 
-### 🧱 v512 — Linux parity, sandbox training folders, and a tidier repo
+### 📺 v515 — The show-or-read rule reaches every prompt mode
 
-*Programs types on Linux/macOS through an available keystroke injector (xdotool/ydotool/wtype/osascript) and POSIX launches detach via setsid/nohup; the frontier drill grades typed arguments, so a Linux agent can pass without a text-control read-back.*
+*The display tools were sent to the model all along: `storage/sent.json` shows `show_url` inside a 53-schema `tools` array with `tool_choice: auto`. What was missing is the rule that says when to pick one. `showOrReadBlock()` — `WHICH TOOL — show or read?` with the one-line mapping per display tool — only ran in the classic full template, so the compact prompt (the default) and native-API mode both lost it. A model holding `show_url` and `fetch_url` read "use fetch_url when you need the page" and picked `fetch_url`: 27 calls, zero `show_*` calls.*
 
-*Captcha Lev.2 draws its 4x4 grid from captcha.jpg with boxes 5 and 6 as targets, Lev.3 stop-sign tiles are inline SVG, and the built-in browser viewport now fits on mobile.*
-
-*`sandbox/training/` and `sandbox/training-runs/` exist as empty tracked folders whose contents are ignored, and the root `training/` + `training-runs/` rules are anchored so they stop matching the sandbox subfolders. `grep_code` surfaces server errors instead of masking them.*
-
-*Full suite green: JS 46 files / 1,757 assertions, PHP 39 files.*
-
-
+*The block now runs in all three prompt modes, and stays empty when no display tool is ticked. Tests pin it in the compact and native-API prompts. Version bumped to 515; `VERSION`, `APP_VERSION`, both `index.html` files and every `?v=` in the app, IDE, tests and docs agree.*
 
 ---
 

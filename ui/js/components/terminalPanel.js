@@ -11,11 +11,11 @@
 // through the server-side relay (POST /api/llm).
 // ============================================
 
-import { store } from '../store.js?v=512';
-import { api } from '../api.js?v=512';
-import { esc } from '../utils.js?v=512';
-import { tokenizeCurl, parseCurl, bearerFromHeaders, resolveShellCurl } from '../curlParser.js?v=512';
-import { parseSnippet, snippetKind } from '../snippetParser.js?v=512';
+import { store } from '../store.js?v=515';
+import { api } from '../api.js?v=515';
+import { esc } from '../utils.js?v=515';
+import { tokenizeCurl, parseCurl, bearerFromHeaders, resolveShellCurl } from '../curlParser.js?v=515';
+import { parseSnippet, snippetKind } from '../snippetParser.js?v=515';
 
 export class TerminalPanel {
   constructor() {

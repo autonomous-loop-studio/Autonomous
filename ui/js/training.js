@@ -19,7 +19,7 @@
 // the todo list. The operator ends the drill with Stop on the same button; a
 // 100% clean pass ends the run on its own (see trainingCleanTarget).
 
-import { store } from './store.js?v=512';
+import { store } from './store.js?v=515';
 
 /** Fraction of the normal request rate agents get while training. */
 export const TRAINING_THROTTLE = 0.5;
@@ -355,6 +355,28 @@ export const TRAINING_TASKS = [
  * a file containing "training", failed, and then could not recover. Hard mode
  * still teaches the same anchored shape in its own words.
  */
+/**
+ * Blind mode: the same kinds of work, with the answer key removed.
+ *
+ * The guided drills name the tool and print the exact call. That is a tutorial,
+ * and a clean pass proves the model can copy an example. This table names only
+ * the outcome, so the model has to choose the tool, build the arguments and
+ * recover from errors — the part real work actually tests. Graded by the same
+ * verdict code as every other drill.
+ */
+export const TRAINING_TASKS_BLIND = [
+  { tool: 'think', label: 'Think of one sentence about this task before you start.' },
+  { tool: 'write_file', label: 'Create {file} containing exactly "training". (approval needed — wait.)' },
+  { tool: 'read_file', label: 'Read {file} and confirm the text.' },
+  { tool: 'edit_file', label: 'Add a second line "drill 2 passed" to {file}, keeping the first line. (approval needed — wait.)' },
+  { tool: 'grep_code', label: 'Search the training folder for "drill 2 passed".' },
+  { tool: 'list_dir', label: 'List the files in the training folder.' },
+  { tool: 'glob_files', label: 'Find every file in the training folder.' },
+  { tool: 'exec', label: 'Run echo training and read its output. (approval needed — wait.)' },
+  { tool: 'show_file', label: 'Show {file} to the operator.' },
+  { tool: 'todo_write', label: 'Mark the task complete.' },
+];
+
 export const TRAINING_TASKS_EASY = [
   { tool: 'think', label: 'Call the think tool with one sentence about the drill before touching anything — a real tool call, not prose.' ,
     example: "{\"tool\":\"think\",\"arg\":\"I will work the drill in order.\"}"},
@@ -664,6 +686,23 @@ export const DRILL_CHECKS = [
  * this mode exists to expose. The check does not require the hard mode's
  * exact old_string/new_string pair, because the old wording never taught it.
  */
+/** Blind checks: the artefact, not a named tool. The tool is checked by the
+ *  verdict's step match, so a model that reaches for the right outcome passes. */
+export const DRILL_CHECKS_BLIND = [
+  null,                                                                     // think
+  (c, file) => namesTrainingFile(c, file) && /"content"\s*:\s*"training/.test(argText(c)), // write
+  (c, file) => namesTrainingFile(c, file) && showsTraining(c),               // read
+  (c, file) => namesTrainingFile(c, file)
+    && String(editArg(c).old_string ?? '').trim() === 'training'
+    && /^training\r?\ndrill 2 passed/m.test(String(editArg(c).new_string ?? '').replace(/\\n/g, '\n')), // edit
+  (c) => /drill 2 passed/.test(resultText(c)),                              // grep
+  (c) => listDirNamesTraining(c),                                           // list
+  (c) => /\.txt/.test(resultText(c)),                                       // glob
+  (c) => showsTraining(c),                                                  // exec
+  (c, file) => namesTrainingFile(c, file) && showsTraining(c),              // show
+  null,                                                                     // todo
+];
+
 export const DRILL_CHECKS_EASY = [
   null,                                                                     // 1 think
   (c) => !/todo list cleared/i.test(resultText(c)),                         // 2 todo_write
@@ -815,12 +854,13 @@ function customChecksFrom(steps) {
 export function trainingDifficulty(mode) {
   const d = String((mode && mode.difficulty) || '').toLowerCase();
   const normalized = d === 'captcha' ? 'captcha1' : d;
-  return ['easy', 'hard', 'advanced', 'frontier', 'browser', 'captcha1', 'captcha2', 'captcha3', 'ide', 'custom'].includes(normalized) ? normalized : 'hard';
+  return ['easy', 'blind', 'hard', 'advanced', 'frontier', 'browser', 'captcha1', 'captcha2', 'captcha3', 'ide', 'custom'].includes(normalized) ? normalized : 'hard';
 }
 
 /** The ordered task table for a difficulty. */
 export function trainingTasksFor(difficulty, customSteps = undefined) {
   if (difficulty === 'easy') return TRAINING_TASKS_EASY;
+  if (difficulty === 'blind') return TRAINING_TASKS_BLIND;
   if (difficulty === 'advanced') return TRAINING_TASKS_ADVANCED;
   if (difficulty === 'frontier') return TRAINING_TASKS_FRONTIER;
   if (difficulty === 'browser') return TRAINING_TASKS_BROWSER;
@@ -835,6 +875,7 @@ export function trainingTasksFor(difficulty, customSteps = undefined) {
 /** The index-aligned checks for a difficulty. */
 export function trainingChecksFor(difficulty, customSteps = undefined) {
   if (difficulty === 'easy') return DRILL_CHECKS_EASY;
+  if (difficulty === 'blind') return DRILL_CHECKS_BLIND;
   if (difficulty === 'advanced') return DRILL_CHECKS_ADVANCED;
   if (difficulty === 'frontier') return DRILL_CHECKS_FRONTIER;
   if (difficulty === 'browser') return DRILL_CHECKS_BROWSER;
@@ -856,6 +897,9 @@ export function trainingChecksFor(difficulty, customSteps = undefined) {
  * the instruction, not a schema.
  */
 export function trainingTaskExample(task, agent = null, difficulty = 'hard') {
+  // Blind mode gives no card on purpose: copying the answer is the skill the
+  // guided drill tests, and this mode exists to test the other one.
+  if (difficulty === 'blind') return '';
   // A weak model copies this card literally, and the nested todo object was
   // the one card it kept losing quotes and braces from. The tool accepts a
   // plain array of step strings, so show that shape instead.
@@ -888,6 +932,12 @@ export function trainingToolScope(difficulty = undefined, customSteps = undefine
  * than prose (forced native choice, repeat guard). A completed pass points at
  * step 1 again because the drill immediately starts the next pass.
  */
+/** Blind mode is the only drill that does not force the awaited tool. */
+export function trainingForcedChoiceEnabled(mode = undefined) {
+  const m = mode === undefined ? (store.get('settings.trainingMode') || {}) : mode;
+  return trainingDifficulty(m) !== 'blind';
+}
+
 export function trainingNow(agent = null) {
   const mode = store.get('settings.trainingMode') || {};
   const difficulty = trainingDifficulty(mode);
@@ -1161,6 +1211,10 @@ const DIFFICULTY_INFO = {
     label: 'Hard',
     hint: 'Hard runs the current 17-step drill with the ranged read, anchored edits and display tools.',
   },
+  blind: {
+    label: 'Blind',
+    hint: 'Blind runs 10 outcome-only steps: no tool names and no exact calls. It measures whether the model can choose the right tool, not whether it can copy an example.',
+  },
   advanced: {
     label: 'Advanced',
     hint: 'Advanced runs an 8-step fetch → save → show pipeline: fetch_url reads the app\u2019s own drill page, write_file keeps it as the log, then show_url and show_file prove the live page and the saved copy.',
@@ -1209,6 +1263,9 @@ export function trainingDifficultyHint(difficulty) {
 function trainingEnding(difficulty, total = 0) {
   if (difficulty === 'easy') {
     return 'After each passed step, update your todo list; the final todo_write completes the 12-step pass — the mode then sends Continue again, so begin a fresh pass instead of waiting.';
+  }
+  if (difficulty === 'blind') {
+    return 'After each passed step, update your todo list; the final todo_write completes the 10-step Blind pass — the mode then sends Continue again. No exact calls are given, so choose each tool yourself.';
   }
   if (difficulty === 'advanced') {
     return 'After each passed step, update your todo list; the final todo_write completes the 8-step Advanced pass — the mode then sends Continue again, so begin a fresh pass instead of waiting. show_url and show_file end their turns, and the drill resumes after each one.';
@@ -1808,23 +1865,26 @@ export function trainingBlockFor(agent = null) {
   const difficulty = trainingDifficulty(mode);
   const tasks = trainingTasksFor(difficulty, mode.customSteps);
   const frontier = difficulty === 'frontier';
+  const blind = difficulty === 'blind';
   const browser = difficulty === 'browser';
   const ide = difficulty === 'ide';
   const custom = difficulty === 'custom';
   const file = fileForSteps(agent, difficulty);
-     const steps = tasks.map((t, i) => `${i + 1}. ${t.tool}: ${fillCaptcha3(fillCaptcha2(fillCaptcha(fillCaptcha(fillBrowser(fillPage(fillFile(t.label, agent, difficulty)))))))}${t.expect ? ` (must include “${t.expect}”)` : ''}`).join('\n');
+     const steps = tasks.map((t, i) => blind ? `${i + 1}. ${fillFile(t.label, agent, difficulty)}` : `${i + 1}. ${t.tool}: ${fillCaptcha3(fillCaptcha2(fillCaptcha(fillCaptcha(fillBrowser(fillPage(fillFile(t.label, agent, difficulty)))))))}${t.expect ? ` (must include “${t.expect}”)` : ''}`).join('\n');
   const mine = agent ? (store.get('trainingVerdicts') || {})[agent.id] : null;
   const total = tasks.length;
   const recorded = mine && Number.isFinite(Number(mine.step)) ? Math.max(0, Number(mine.step)) : null;
   const step = recorded === null ? null : Math.min(recorded, total);
   const complete = !!(mine && (mine.complete || step >= total));
   const next = step !== null && step < total ? tasks[step] : null;
-  const nextExample = next ? trainingTaskExample(next, agent, difficulty) : '';
-  const firstExample = tasks[0] ? trainingTaskExample(tasks[0], agent, difficulty) : '';
+  const nextExample = blind ? '' : (next ? trainingTaskExample(next, agent, difficulty) : '');
+  const firstExample = blind ? '' : (tasks[0] ? trainingTaskExample(tasks[0], agent, difficulty) : '');
   const positionRule = step === null ? ''
     : complete
       ? `- YOUR recorded position: pass complete (${total}/${total}) — start a fresh pass at step 1${firstExample ? `. Exact call: ${firstExample}` : ''}.\n`
-      : `- YOUR recorded position: ${step}/${total} — next is step ${step + 1}${next ? ` (${next.tool})` : ''}${nextExample ? `. Exact call: ${nextExample}` : ''}. Resume there. A mid-pass think is a scratchpad: it neither advances nor resets the drill, and only a completed pass starts the next one.\n`;
+      : blind
+        ? `- YOUR recorded position: ${step}/${total} — next is step ${step + 1}. Choose the tool yourself; no exact call is given. Resume there.\n`
+        : `- YOUR recorded position: ${step}/${total} — next is step ${step + 1}${next ? ` (${next.tool})` : ''}${nextExample ? `. Exact call: ${nextExample}` : ''}. Resume there. A mid-pass think is a scratchpad: it neither advances nor resets the drill, and only a completed pass starts the next one.\n`;
   // The pass file, up front. A model that rebuilt its todo list from the last
   // pass copied that pass's path with it and wrote the old file; the path was
   // buried in a rule halfway down this block, after the steps. Said first, and
@@ -1834,6 +1894,7 @@ export function trainingBlockFor(agent = null) {
     : `YOUR FILE FOR THIS PASS: ${file} — every file step reads and writes exactly that path. A path from an earlier pass, or one copied out of your own todo list, is the WRONG file.\n`;
   const pacing = trainingThrottleEnabled(mode);
   const opening = `[TRAINING MODE — ${pacing ? 'paced drill, ~50% request rate' : 'drill at full request rate'}. Nothing else matters until training mode is switched off.]\n`
+    + (blind ? 'This is the BLIND drill: the steps name outcomes, not tools or exact calls. Pick the tool and shape yourself.\n' : '')
     + fileLine
     + (frontier
       ? `Work ONLY these steps, in order, on the real desktop. Do not answer other questions, do not open unrelated programs, do not start other work — if asked anything else, finish the current drill step first and say the drill comes first.\n`
@@ -1872,6 +1933,23 @@ export function trainingBlockFor(agent = null) {
   const inspectRule = `- Read-only inspection (read_file, list_dir, glob_files, grep_code, ide_read, browser_read, window_list) is a scratchpad: allowed at any point, it never advances or resets the drill and is not a failure. Use it when you need the exact text before an edit.\n`;
   const continueRule = `- The Continue message names the step the app recorded for you. Resume at that step. A mid-pass think is a scratchpad: it neither advances nor resets the drill; only a completed pass starts a new one.\n` + inspectRule;
   const stopRule = `- This mode never lets the drill stop. When a turn ends — a display step, a short reply, even the final step — you are sent "Continue" automatically. Treat Continue as the next instruction: pick up the first step your todo list does not show completed, and when every step is complete, start a fresh pass at step 1. Never say the drill is finished, never ask whether to continue, never wait for the operator.\n`;
+
+  if (blind) {
+    return opening
+      + `- One step at a time. Each step is a real action through the tool interface; do not write it as prose.\n`
+      + retry
+      + `- No step names a tool. Read the outcome you need, choose the tool that produces it, and send the call. Choose the tool yourself; no exact call is given. A different tool that changes the same file is still a failed step; the app grades the outcome, not your intention.\n`
+      + `- An error that says "Did you mean ..." or "not a file" is telling you the ARGUMENT is wrong: change it. Sending the identical call again fails identically.\n`
+      + `- Paths are relative to the sandbox: ${file}. Never the project folder above it, and never an absolute C:\\... path. Every agent has its OWN drill file — do not read or edit another agent's.\n`
+      + `- THIS RUN uses the file above. Any earlier training transcript is an OLD run: ignore its paths and copy nothing from it.\n`
+      + positionRule
+      + `- Some steps change a file or run a command and ask for approval. That pause is normal: wait for it, do not work around it, do not narrate the call as text.\n`
+      + `- A display step ends the turn and its output never comes back to you. Inspect the bytes when the next step depends on them.\n`
+      + `- The Continue message names the step the app recorded for you. Resume there. A mid-pass scratchpad entry neither advances nor resets the drill.\n`
+      + `- Read-only inspection is a scratchpad: allowed at any point, it never advances or resets the drill and is not a failure.\n`
+      + stopRule
+      + `- After each passed step, keep your task list current so what worked is written down.`;
+  }
 
   if (custom) {
     return opening

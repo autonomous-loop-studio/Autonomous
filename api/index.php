@@ -48,6 +48,7 @@ require_once __DIR__ . '/../autoload.php';
 // with its own safety rules (metadata-endpoint blocking, truncation) and it
 // is a lot easier to keep those rules in one readable place.
 require_once __DIR__ . '/lab.inc.php';
+require_once __DIR__ . '/learn.inc.php';
 
 use Src\Backup;
 use Src\Config;
@@ -62,6 +63,7 @@ use Src\Tunnels;
 use Src\Browser;
 use Src\SessionManager;
 use Src\TopologyGraph;
+use Src\Learn;
 
 // Parse request
 $method = $_SERVER['REQUEST_METHOD'];
@@ -252,6 +254,9 @@ try {
             break;
         case 'version':
             handleVersion($method, $segments, $body);
+            break;
+        case 'learn':
+            handleLearn($method, $segments, $body);
             break;
         case 'diag':
             handleDiag($method, $segments, $body);
