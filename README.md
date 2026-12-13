@@ -18,7 +18,7 @@ to a clean score: fixed drills from six steps to seventeen, or one you write you
 One folder of PHP and static files — drop it on the host you already pay for, double-click, and a
 team of agents is running.
 
-![Autonomous Loop Studio — a self-hosted AI agent console in plain PHP](docs/screenshots/banner-auton-1-poster.jpg)
+![Autonomous Loop Studio — a self-hosted AI agent console in plain PHP](docs/screenshots/banner-auton-1.gif)
 
 <p align="center">
 Your own fleet for $0, <strong>universally compatible</strong> with any local endpoint, provider, model or API, even when
